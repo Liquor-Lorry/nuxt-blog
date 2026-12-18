@@ -137,6 +137,12 @@ export default {
     getCategoryName(categoryId) {
       return this.categories.find(item => item.value === categoryId)?.label;
     },
+    handleKeydown(e) {
+      if (e.ctrlKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        this.showDialog();
+      }
+    },
     showDialog() {
       this.dialogVisible = true;
       this.$nextTick(() => {
@@ -179,10 +185,27 @@ export default {
         this.handleResultClick(this.searchResults[this.currentIndex]);
       }
     },
+    escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    },
     highlightText(text) {
-      if (!this.searchQuery) return text;
-      const reg = new RegExp(this.searchQuery, "gi");
-      return text.replace(
+      const source = String(text == null ? "" : text);
+      const query = String(this.searchQuery || "");
+      // 先转义原文，避免文章内容中的 HTML 被 v-html 执行（XSS）
+      const safe = this.escapeHtml(source);
+      if (!query) return safe;
+      // 再转义正则元字符，避免用户输入如 '[' 导致语法错误
+      const escapedQuery = this.escapeHtml(query).replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+      const reg = new RegExp(escapedQuery, "gi");
+      return safe.replace(
         reg,
         (match) => `<span class="highlight">${match}</span>`
       );
@@ -217,13 +240,8 @@ export default {
     this.fetchCategories();
   },
   mounted() {
-    // 添加快捷键支持
-    document.addEventListener("keydown", (e) => {
-      if (e.ctrlKey && e.key === "k") {
-        e.preventDefault();
-        this.showDialog();
-      }
-    });
+    // 添加快捷键支持（使用具名方法以便卸载时移除同一引用）
+    document.addEventListener("keydown", this.handleKeydown);
   },
   beforeDestroy() {
     document.removeEventListener("keydown", this.handleKeydown);

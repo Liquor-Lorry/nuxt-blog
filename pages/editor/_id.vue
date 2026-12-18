@@ -21,6 +21,7 @@
     <div class="editor-main">
       <div class="editor-wrapper">
         <mavon-editor
+          ref="md"
           v-model="article.content"
           :toolbars="editorToolbars"
           @save="saveDraft"
@@ -37,7 +38,7 @@
       :visible.sync="publishDialogVisible"
       width="600px"
       custom-class="custom-publish-dialog"
-      append-to-body="false"
+      :append-to-body="false"
     >
       <div class="publish-form">
         <el-form :model="article" label-width="80px">
@@ -125,6 +126,8 @@ import articleApi from "@/api/article";
 
 export default {
   name: "Editor",
+  // 登录后才能访问编辑器（未登录跳转 /login）
+  middleware: "auth",
   data() {
     return {
       article: {
@@ -258,12 +261,12 @@ export default {
     },
     async handleImgAdd(pos, file) {
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await this.$axios.post("/api/upload", formData);
-        if (res.data.code === 200) {
-          const url = res.data.data.url;
-          this.$refs.md.$img2Url(pos, url);
+        const res = await articleApi.uploadImage(file);
+        // 上传接口返回 { code: 'success', data: { url } }
+        if (res.data && res.data.code === "success" && res.data.data) {
+          this.$refs.md.$img2Url(pos, res.data.data.url);
+        } else {
+          throw new Error(res.data && res.data.message ? res.data.message : "上传返回异常");
         }
       } catch (error) {
         console.error("图片上传失败:", error);

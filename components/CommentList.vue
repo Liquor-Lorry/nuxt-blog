@@ -275,24 +275,24 @@ export default {
         };
 
         const { data } = await commentApi.replyToComment(payload);
-        // 查找目标评论并添加新回复
-        const addReplyToComments = (comments = this.localComments) => {
-          for (let i = 0; i < comments.length; i++) {
-            if (comments[i].id === this.replyTo.id) {
-              comments[i].replies = comments[i].replies || [];
-              comments[i].replies.push(data.data.reply);
+        const newReply = data && data.data && data.data.reply;
+        const targetId = payload.parentReplyId || payload.targetId;
+
+        // 在本地已加载的数据上即时插入，key 用 id 保证响应式
+        const addReplyToComments = (comments) => {
+          for (const item of comments || []) {
+            if (String(item.id) === String(targetId)) {
+              item.replies = item.replies || [];
+              if (newReply) item.replies.push(newReply);
               return true;
             }
-
-            if (comments[i].replies && comments[i].replies.length) {
-              const found = addReplyToComments(comments[i].replies);
-              if (found) return true;
+            if (item.replies && item.replies.length && addReplyToComments(item.replies)) {
+              return true;
             }
           }
           return false;
         };
-
-        addReplyToComments(this.comments);
+        addReplyToComments(this.localComments);
         this.cancelReply();
         this.$message.success("回复成功");
         this.fetchComments();
@@ -304,8 +304,9 @@ export default {
     },
     async like(comment) {
       try {
-        await commentApi.likeComment(comment.id);
-        comment.likes++;
+        const res = await commentApi.likeComment(comment.id);
+        const likes = res && res.data && res.data.data && res.data.data.likes;
+        this.$set(comment, "likes", typeof likes === "number" ? likes : (comment.likes || 0) + 1);
       } catch (error) {
         this.$message.error("点赞失败，请重试");
       }

@@ -21,12 +21,29 @@
         </el-menu>
         <div class="nav-actions">
           <GlobalSearch class="nav-search" />
-          <el-button 
-            type="primary" 
-            icon="el-icon-edit"
-            @click="$router.push('/editor')"
-            class="write-btn">
-            写文章
+          <template v-if="$auth && $auth.isLoggedIn">
+            <el-button 
+              type="primary" 
+              icon="el-icon-edit"
+              @click="$router.push('/editor')"
+              class="write-btn">
+              写文章
+            </el-button>
+            <el-button
+              type="text"
+              class="logout-btn"
+              @click="handleLogout">
+              退出
+            </el-button>
+          </template>
+          <el-button
+            v-else
+            type="primary"
+            plain
+            icon="el-icon-user"
+            class="login-btn"
+            @click="$router.push('/login')">
+            登录
           </el-button>
         </div>
       </div>
@@ -96,7 +113,7 @@ export default {
         },
         { 
           name: 'Email',
-          url: 'https://mail.google.com/',
+          url: 'mailto:lorry9475@gmail.com',
           icon: 'el-icon-message',
           type: 'success'
         }
@@ -104,6 +121,14 @@ export default {
     }
   },
   methods: {
+    handleLogout() {
+      this.$auth.clearSession()
+      if (this.$message) this.$message.success('已退出登录')
+      const p = this.$route.path
+      if (p.startsWith('/editor') || p.startsWith('/create-editor')) {
+        this.$router.push('/')
+      }
+    },
     openLink(url) {
       if (url.startsWith('mailto:')) {
         window.location.href = url;

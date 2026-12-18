@@ -1,23 +1,23 @@
-import axios from 'axios'
+import http from './http'
 
 export default {
   // 获取文章评论
   getCommentsByArticle(articleId) {
-    return axios.get(`/api/comments/article/${articleId}`)
+    return http.get(`/api/comments/article/${articleId}`)
   },
 
   // 创建评论
   createComment(data) {
-    return axios.post('/api/comments', data)
+    return http.post('/api/comments', data)
   },
 
   // 评论点赞
   likeComment(commentId) {
-    return axios.post(`/api/comments/${commentId}/like`)
+    return http.post(`/api/comments/${commentId}/like`)
   },
 
   // 回复评论
   replyToComment(data) {
-    return axios.post('/api/comments/reply', data)
+    return http.post('/api/comments/reply', data)
   }
 }

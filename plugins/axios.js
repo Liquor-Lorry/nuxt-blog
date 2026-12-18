@@ -1,8 +1,9 @@
 //  plugins/axios.js
 import qs from 'qs'
+import { getClientToken, clearTokenCookie } from '~/utils/auth'
 
 export default function(ctx) {
-  const { $axios, store, app, redirect } = ctx
+  const { $axios, app } = ctx
   // $axios.defaults.timeout = 0;
   $axios.transformRequest = [
     (data, header) => {
@@ -14,7 +15,7 @@ export default function(ctx) {
   ]
 
   $axios.onRequest((config) => {
-    const token = store.getters.token
+    const token = getClientToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -52,19 +53,21 @@ export default function(ctx) {
 
   $axios.onError((error) => {
     console.log('onError', error)
+    const status = error && error.response && error.response.status
 
-    if (error && error.message.indexOf('401') > 1) {
-      app.$toast.error('登录过期了，请重新登录！')
-      sessionStorage.clear()
-      store.dispatch('changeUserInfo', null)
-      store.dispatch('changeToken', '')
-
-    } else {
-      app.$toast.error(error.message)
-    }
-
-    if (error.response && error.response.status === 500) {
-      redirect('/error')
+    if (status === 401) {
+      clearTokenCookie()
+      if (app.$message) {
+        app.$message.error('登录过期了，请重新登录！')
+      }
+      if (typeof window !== 'undefined') {
+        const current = window.location.pathname + window.location.search
+        if (!current.startsWith('/login')) {
+          window.location.href = `/login?redirect=${encodeURIComponent(current)}`
+        }
+      }
+    } else if (app.$message) {
+      app.$message.error((error && error.message) || '请求失败')
     }
   })
 }

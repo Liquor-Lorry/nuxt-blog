@@ -25,7 +25,7 @@
             <h3>{{ group.year }} ({{ group.articles.length }}篇)</h3>
             <ul class="article-list">
               <li v-for="article in group.articles" :key="article.id">
-                <span class="article-date">{{ article.date.split('-').slice(1).join('-') }}</span>
+                <span class="article-date">{{ formatShortDate(article.date) }}</span>
                 <nuxt-link :to="`/article/detail/${article.id}`" class="article-title">
                   {{ article.title }}
                 </nuxt-link>
@@ -41,6 +41,15 @@
 
 <script>
 import articleApi from '@/api/article'
+
+// 兼容解析多种日期格式（YYYY-MM-DD、YYYY/M/D、YYYY.M.D 及带时间）
+function parseArticleDate(value) {
+  if (!value) return null
+  const m = String(value).match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)
+  if (!m) return null
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return isNaN(d.getTime()) ? null : d
+}
 
 export default {
   name: 'Archives',
@@ -69,24 +78,42 @@ export default {
     },
     groupedArticles() {
       const groups = {}
-      // 按年份分组并排序文章
+      // 按年份分组（日期兼容 '-' 与 '/'，避免把 YYYY/M/D 当成独立年份）
       this.filteredArticles.forEach(article => {
-        const year = article.date.split('-')[0]
+        const date = parseArticleDate(article.date)
+        const year = date ? String(date.getFullYear()) : '未知'
         if (!groups[year]) groups[year] = []
         groups[year].push(article)
       })
-      // 转换为数组并按年份降序排列
+      // 组内按真实日期倒序（同日按 id 倒序），年份降序（未知年份排最后）
       return Object.entries(groups)
         .map(([year, articles]) => ({
           year,
-          articles: articles.sort((a, b) => new Date(b.date) - new Date(a.date))
+          articles: articles.sort((a, b) => {
+            const da = parseArticleDate(a.date)
+            const db = parseArticleDate(b.date)
+            if (da && db && db.getTime() !== da.getTime()) return db - da
+            if (da && !db) return -1
+            if (!da && db) return 1
+            return String(b.id).localeCompare(String(a.id))
+          })
         }))
-        .sort((a, b) => b.year - a.year)
+        .sort((a, b) => {
+          if (a.year === '未知') return 1
+          if (b.year === '未知') return -1
+          return Number(b.year) - Number(a.year)
+        })
     }
   },
   methods: {
     handleSearch() {
       // 可以添加防抖处理
+    },
+    formatShortDate(value) {
+      const d = parseArticleDate(value)
+      if (!d) return value || ''
+      const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
+      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
     },
     getCategoryType(category) {
       const typeMap = {

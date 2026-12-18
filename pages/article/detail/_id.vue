@@ -62,11 +62,23 @@ export default {
     CommentList,
     CommentForm
   },
-  async asyncData({ params, error }) {
+  async asyncData({ params, error, req }) {
+    // 计算站点根地址，用于 canonical / OG URL
+    let baseUrl = process.env.SITE_URL
+    if (!baseUrl) {
+      if (process.client) {
+        baseUrl = window.location.origin
+      } else if (req && req.headers && req.headers.host) {
+        const protocol = req.headers['x-forwarded-proto'] || 'http'
+        baseUrl = `${protocol}://${req.headers.host}`
+      } else {
+        baseUrl = ''
+      }
+    }
     try {
         if (!params.id) {
           error({ statusCode: 400, message: '文章ID参数缺失' })
-          return { article: {} }
+          return { article: {}, baseUrl }
         }
         const response = await articleApi.getArticleDetail(params.id)
         if (response.data.code !== 'success') {
@@ -82,11 +94,31 @@ export default {
         normalizedData.category = normalizedData.category || ''
         normalizedData.categoryName = normalizedData.categoryName || '未分类'
         normalizedData.tags = Array.isArray(normalizedData.tags) ? normalizedData.tags : []
-        return { article: normalizedData } 
+        return { article: normalizedData, baseUrl }
       } catch (err) {
         error({ statusCode: 404, message: '文章不存在或已删除' })
-        return { article: {} }
+        return { article: {}, baseUrl }
       }
+  },
+  head() {
+    const article = this.article || {}
+    const title = article.title || '文章详情'
+    const description = (article.summary || '').replace(/<[^>]+>/g, '').slice(0, 160) || '我的个人博客文章'
+    const canonical = `${this.baseUrl}/article/detail/${article.id || ''}`
+    const cover = article.cover && /^https?:\/\//.test(article.cover) ? article.cover : null
+    return {
+      title,
+      meta: [
+        { hid: 'description', name: 'description', content: description },
+        { hid: 'og:type', property: 'og:type', content: 'article' },
+        { hid: 'og:title', property: 'og:title', content: title },
+        { hid: 'og:description', property: 'og:description', content: description },
+        { hid: 'og:url', property: 'og:url', content: canonical },
+        ...(cover ? [{ hid: 'og:image', property: 'og:image', content: cover }] : []),
+        { hid: 'article:published_time', property: 'article:published_time', content: article.date || '' },
+      ],
+      link: [{ rel: 'canonical', href: canonical }],
+    }
   },
   methods: {
     refreshComments() {

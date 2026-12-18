@@ -2,6 +2,13 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const multer = require("multer");
+const {
+  hashPassword,
+  verifyPassword,
+  signToken,
+  requireAuth,
+  getUserFromRequest,
+} = require("./auth");
 const app = express();
 const router = express.Router();
 // 配置文件上传
@@ -26,6 +33,12 @@ const upload = multer({ storage: storage });
 // 创建数据目录和文件
 const dataDir = path.resolve(__dirname, "../data");
 const dbPath = path.resolve(dataDir, "db.json");
+
+// 本地日期 YYYY-MM-DD（避免 toLocaleDateString 在不同 locale 下产出 2026/12/18 斜杠格式）
+function formatLocalDate(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 function getDb() {
   const dbPath = require.resolve("../data/db.json");
   delete require.cache[dbPath];
@@ -174,11 +187,64 @@ function writeDB(data) {
   }
 }
 
+// 确保存在管理员账号（首次启动时写入 db.users，密码以 scrypt 哈希存储）
+// 支持通过环境变量 ADMIN_USERNAME/ADMIN_PASSWORD 指定或重置管理员密码
+function ensureAdminUser() {
+  const db = readDB();
+  if (!Array.isArray(db.users)) db.users = [];
+  const envUsername = process.env.ADMIN_USERNAME || "admin";
+  const envPassword = process.env.ADMIN_PASSWORD;
+
+  if (envPassword) {
+    // 显式指定了环境变量密码：不存在则创建，存在但密码不匹配则重置（改密后重启即生效）
+    const existing = db.users.find((u) => u.username === envUsername);
+    if (!existing) {
+      const { salt, hash } = hashPassword(envPassword);
+      db.users.push({
+        id: String(Date.now()),
+        username: envUsername,
+        salt,
+        passwordHash: hash,
+        createdAt: new Date().toISOString(),
+      });
+      writeDB(db);
+      console.log(`[auth] 已按环境变量创建管理员账号: ${envUsername}`);
+    } else if (!verifyPassword(envPassword, existing.salt, existing.passwordHash)) {
+      const { salt, hash } = hashPassword(envPassword);
+      existing.salt = salt;
+      existing.passwordHash = hash;
+      writeDB(db);
+      console.log(`[auth] 已按环境变量重置管理员密码: ${envUsername}`);
+    }
+    return db.users;
+  }
+
+  if (db.users.length === 0) {
+    const password = "admin123456";
+    const { salt, hash } = hashPassword(password);
+    db.users.push({
+      id: String(Date.now()),
+      username: envUsername,
+      salt,
+      passwordHash: hash,
+      createdAt: new Date().toISOString(),
+    });
+    writeDB(db);
+    console.log(
+      `[auth] 已创建默认管理员账号: ${envUsername}（默认密码 admin123456，请尽快修改）`
+    );
+  }
+  return db.users;
+}
+
+// 启动时确保有管理员账号
+ensureAdminUser();
+
 // 解析JSON请求体
 app.use(express.json());
 
 // 保存草稿API
-router.post("/articles/draft", (req, res) => {
+router.post("/articles/draft", requireAuth, (req, res) => {
   try {
     const db = readDB();
     const articleData = req.body;
@@ -198,7 +264,7 @@ router.post("/articles/draft", (req, res) => {
     } else {
       const newId = Date.now().toString();
       articleData.id = newId;
-      articleData.date = new Date().toISOString().split("T")[0];
+      articleData.date = formatLocalDate();
       articleData.status = "draft";
       articleData.category = "未分类";
       articleData.views = 0;
@@ -226,6 +292,57 @@ router.post("/articles/draft", (req, res) => {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 router.use(express.json());
+
+// ==================== 鉴权接口 ====================
+// 登录：校验用户名密码，签发 Bearer Token
+router.post("/auth/login", (req, res) => {
+  try {
+    const { username, password } = req.body || {};
+    if (!username || !password) {
+      return res.status(400).json({
+        code: "error",
+        message: "请输入用户名和密码",
+      });
+    }
+    const users = ensureAdminUser();
+    const user = users.find((u) => u.username === String(username).trim());
+    if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
+      return res.status(401).json({
+        code: "error",
+        message: "用户名或密码错误",
+      });
+    }
+    const token = signToken({
+      sub: user.id,
+      username: user.username,
+    });
+    res.json({
+      code: "success",
+      message: "登录成功",
+      data: {
+        token,
+        username: user.username,
+        expiresIn: 7 * 24 * 60 * 60 * 1000,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      code: "error",
+      message: "登录失败: " + error.message,
+    });
+  }
+});
+
+// 当前登录用户信息（校验 token 是否有效）
+router.get("/auth/me", requireAuth, (req, res) => {
+  res.json({
+    code: "success",
+    data: {
+      id: req.user.sub,
+      username: req.user.username,
+    },
+  });
+});
 
 // 获取所有分类
 router.get("/api/categories", (req, res) => {
@@ -295,11 +412,16 @@ router.get("/articles", (req, res) => {
         filtered = filtered.filter((article) => article.category === category);
       }
 
-      // 排序逻辑
+      // 精选（推荐）过滤：前端首页传 featured=true
+      if (query.featured === "true" || query.featured === true) {
+        filtered = filtered.filter((article) => article.featured === true);
+      }
+
+      // 排序逻辑（views 作为 popular 的别名，兼容首页热门文章调用）
       if (sortBy === "newest") {
         filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-      } else if (sortBy === "popular") {
-        filtered.sort((a, b) => b.views - a.views);
+      } else if (sortBy === "popular" || sortBy === "views") {
+        filtered.sort((a, b) => (b.views || 0) - (a.views || 0));
       }
 
       // 分页处理
@@ -365,7 +487,7 @@ router.get("/articles", (req, res) => {
 });
 
 // 创建文章
-router.post("/articles", (req, res) => {
+router.post("/articles", requireAuth, (req, res) => {
   req.body.status = "published";
   const data = readDB();
   const category = data.categories.find(
@@ -393,7 +515,7 @@ router.post("/articles", (req, res) => {
     id: Date.now().toString(),
     title: req.body.title,
     content: req.body.content,
-    date: new Date().toLocaleDateString(),
+    date: formatLocalDate(),
     views: 0,
     category: req.body.category,
     categoryName: categoryName,
@@ -422,7 +544,7 @@ router.post("/articles", (req, res) => {
 });
 
 // 更新文章
-router.put("/articles/:id", (req, res) => {
+router.put("/articles/:id", requireAuth, (req, res) => {
   const data = readDB();
   const articleIndex = data.articles.findIndex((a) => a.id === req.params.id);
   if (articleIndex === -1) {
@@ -467,7 +589,7 @@ router.put("/articles/:id", (req, res) => {
 });
 
 // 删除文章
-router.delete("/articles/:id", (req, res) => {
+router.delete("/articles/:id", requireAuth, (req, res) => {
   const data = readDB();
   const articleId = req.params.id;
   const articleIndex = data.articles.findIndex((a) => a.id === articleId);
@@ -600,6 +722,60 @@ router.get("/articles/detail/:id", async (req, res) => {
   }
 });
 
+// 按分类获取文章列表（前端 article/category/index.vue 使用）
+router.get("/articles/category/:categoryId", (req, res) => {
+  try {
+    const db = readDB();
+    const categoryId = req.params.categoryId;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const pageSize = Math.max(1, parseInt(req.query.pageSize) || 10);
+    const articles = Array.isArray(db.articles) ? db.articles : [];
+
+    // 兼容 value(frontend) 与中文分类名两种匹配方式
+    const matched = articles.filter(
+      (a) =>
+        String(a.category) === String(categoryId) ||
+        String(a.categoryName) === String(categoryId)
+    );
+
+    // 找出分类展示名
+    const catDef = (db.categories || []).find((c) => c.value === categoryId);
+    const categoryName =
+      (matched.length && matched[0].categoryName) ||
+      (catDef && catDef.label) ||
+      categoryId;
+
+    const total = matched.length;
+    const startIndex = (page - 1) * pageSize;
+    const paginated = matched.slice(startIndex, startIndex + pageSize);
+
+    res.json({
+      code: "success",
+      message: "获取分类文章成功",
+      data: {
+        articles: paginated.map((item) => ({
+          id: item.id,
+          title: item.title,
+          summary: item.summary || "",
+          date: item.date,
+          views: item.views || 0,
+          category: item.category,
+          categoryName: item.categoryName,
+          tags: item.tags || [],
+          cover: item.cover,
+        })),
+        total,
+        page,
+        pageSize,
+        categoryName,
+      },
+    });
+  } catch (error) {
+    res.statusCode = 500;
+    res.json({ code: "error", message: "获取分类文章失败", error: error.message });
+  }
+});
+
 // 获取文章评论
 router.get("/comments/article/:articleId", (req, res) => {
   try {
@@ -622,43 +798,46 @@ router.get("/comments/article/:articleId", (req, res) => {
   }
 });
 
-// 回复评论
+// 回复评论（全项目唯一注册点）
 router.post("/comments/reply", (req, res) => {
   try {
     const db = readDB();
     const { targetId, parentReplyId, content, author, avatar } = req.body;
 
-    // 递归查找评论并添加回复
+    if (!content || !String(content).trim()) {
+      return res.status(400).json({ code: "error", message: "回复内容不能为空" });
+    }
+
+    // 递归查找目标评论并挂载回复，命中时返回新建的 reply 对象
     const searchId = parentReplyId || targetId;
     const findCommentAndAddReply = (comments) => {
-      for (let comment of comments) {
-        if (comment.id === searchId) {
+      for (const comment of comments) {
+        if (String(comment.id) === String(searchId)) {
           const newReply = {
             id: Date.now().toString(),
             author: author || "访客",
             avatar:
               avatar ||
               "https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png",
-            content: content,
+            content,
             date: new Date().toLocaleString(),
             likes: 0,
             replies: [],
           };
           comment.replies = comment.replies || [];
           comment.replies.push(newReply);
-          return true;
+          return newReply;
         }
         if (comment.replies && comment.replies.length > 0) {
-          if (findCommentAndAddReply(comment.replies)) {
-            return true;
-          }
+          const found = findCommentAndAddReply(comment.replies);
+          if (found) return found;
         }
       }
-      return false;
+      return null;
     };
 
-    const commentAdded = findCommentAndAddReply(db.comments);
-    if (!commentAdded) {
+    const newReply = findCommentAndAddReply(db.comments || []);
+    if (!newReply) {
       return res.status(404).json({
         code: "error",
         message: "未找到目标评论",
@@ -669,7 +848,7 @@ router.post("/comments/reply", (req, res) => {
     res.json({
       code: "success",
       message: "回复成功",
-      data: {},
+      data: { reply: newReply },
     });
   } catch (error) {
     res.status(500).json({
@@ -723,7 +902,7 @@ router.get("/tags", (req, res) => {
 });
 
 // 创建标签
-router.post("/tags", (req, res) => {
+router.post("/tags", requireAuth, (req, res) => {
   const data = readDB();
   const newTag = {
     id: Date.now().toString(),
@@ -740,7 +919,7 @@ router.post("/tags", (req, res) => {
 });
 
 // 更新标签
-router.put("/tags/:id", (req, res) => {
+router.put("/tags/:id", requireAuth, (req, res) => {
   const data = readDB();
   const tagIndex = data.tags.findIndex((t) => t.id === req.params.id);
   if (tagIndex === -1) {
@@ -759,7 +938,7 @@ router.put("/tags/:id", (req, res) => {
 });
 
 // 删除标签
-router.delete("/tags/:id", (req, res) => {
+router.delete("/tags/:id", requireAuth, (req, res) => {
   const data = readDB();
   const tagIndex = data.tags.findIndex((t) => t.id === req.params.id);
   if (tagIndex === -1) {
@@ -843,7 +1022,7 @@ router.get("/categories", (req, res) => {
 });
 
 // 创建分类
-router.post("/categories", (req, res) => {
+router.post("/categories", requireAuth, (req, res) => {
   const data = readDB();
   const newCategory = {
     id: Date.now().toString(),
@@ -861,7 +1040,7 @@ router.post("/categories", (req, res) => {
 });
 
 // 更新分类
-router.put("/categories/:id", (req, res) => {
+router.put("/categories/:id", requireAuth, (req, res) => {
   const data = readDB();
   const categoryIndex = data.categories.findIndex(
     (c) => c.id === req.params.id
@@ -886,7 +1065,7 @@ router.put("/categories/:id", (req, res) => {
 });
 
 // 删除分类
-router.delete("/categories/:id", (req, res) => {
+router.delete("/categories/:id", requireAuth, (req, res) => {
   const data = readDB();
   const categoryIndex = data.categories.findIndex(
     (c) => c.id === req.params.id
@@ -907,7 +1086,7 @@ router.delete("/categories/:id", (req, res) => {
 });
 
 // 文件上传
-router.post("/upload", upload.single("file"), (req, res) => {
+router.post("/upload", requireAuth, upload.single("file"), (req, res) => {
   const fullUrl = `${req.protocol}://${req.get("host")}/uploads/${
     req.file.filename
   }`;
@@ -936,74 +1115,20 @@ router.post("/comments/:id/like", (req, res) => {
     const target = findComment(db.comments, req.params.id);
 
     if (!target) {
-      return res.status(404).json({ message: "评论/回复不存在" });
+      return res.status(404).json({ code: "error", message: "评论/回复不存在" });
     }
 
     target.likes = (target.likes || 0) + 1;
-    fs.writeFileSync(dbPath, JSON.stringify(db, null, 2));
-    res.json({ success: true, likes: target.likes });
+    writeDB(db);
+    res.json({ code: "success", message: "点赞成功", data: { likes: target.likes } });
   } catch (error) {
-    res.status(500).json({ message: "点赞失败", error: error.message });
-  }
-});
-
-// 回复评论
-router.post("/comments/reply", (req, res) => {
-  try {
-    const db = readDB();
-    const { targetId, targetType, content } = req.body;
-
-    if (!targetId || !content) {
-      return res.status(400).json({ message: "目标ID和回复内容不能为空" });
-    }
-
-    // 生成唯一ID
-    const replyId = Date.now().toString();
-    const newReply = {
-      id: replyId,
-      author: "访客",
-      avatar: "/images/avatar.jpg",
-      content: content,
-      date: new Date().toLocaleString(),
-      likes: 0,
-      replies: [],
-    };
-
-    // 查找目标评论并添加回复
-    const addReply = (comments) => {
-      for (let i = 0; i < comments.length; i++) {
-        // 如果是顶级评论
-        if (comments[i].id === targetId && targetType === "comment") {
-          comments[i].replies = comments[i].replies || [];
-          comments[i].replies.push(newReply);
-          return true;
-        }
-
-        // 如果是回复的回复
-        if (comments[i].replies && comments[i].replies.length) {
-          const found = addReply(comments[i].replies);
-          if (found) return true;
-        }
-      }
-      return false;
-    };
-
-    const replyAdded = addReply(db.comments);
-
-    if (!replyAdded) {
-      return res.status(404).json({ message: "目标评论不存在" });
-    }
-
-    fs.writeFileSync(dbPath, JSON.stringify(db, null, 2));
-    res.json({ success: true, data: { reply: newReply } });
-  } catch (error) {
-    res.status(500).json({ message: "回复失败", error: error.message });
+    res.status(500).json({ code: "error", message: "点赞失败", error: error.message });
   }
 });
 
 // 错误处理中间件
 router.use((err, req, res, next) => {
-  debugger;
+  // 已移除遗留的 debugger 断点
   console.error(
     "API Error:",
     new Date().toISOString(),

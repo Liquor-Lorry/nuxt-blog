@@ -12,10 +12,10 @@
         <h1 class="name">Lorry</h1>
         <p class="title">前端开发工程师</p>
         <div class="social-links">
-          <a href="https://github.com" target="_blank" title="GitHub">
+          <a href="https://github.com/Liquor-Lorry" target="_blank" title="GitHub">
             <i class="el-icon-position"></i>
           </a>
-          <a href="mailto:example@email.com" title="Email">
+          <a href="mailto:lorry9475@gmail.com" title="Email">
             <i class="el-icon-message"></i>
           </a>
           <a href="https://twitter.com" target="_blank" title="Twitter">
@@ -145,7 +145,7 @@
             联系我
           </h2>
           <div class="contact-info">
-            <p><i class="el-icon-message"></i> Email: lorry9475@gemail.com</p>
+            <p><i class="el-icon-message"></i> Email: lorry9475@gmail.com</p>
             <p><i class="el-icon-position"></i> GitHub: https://github.com/Liquor-Lorry</p>
           </div>
         </div>

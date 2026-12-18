@@ -13,6 +13,7 @@
     "core-js": "^3.25.3",
     "element-ui": "^2.15.10",
     "express": "^4.18.2",
+    "lodash": "^4.17.21",
     "lowdb": "^7.0.1",
     "mavon-editor": "^2.10.4",
     "mockjs": "^1.1.0",

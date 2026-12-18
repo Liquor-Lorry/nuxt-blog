@@ -43,14 +43,25 @@ export default {
   name: 'CategoryArticles',
   async asyncData({ params, error }) {
     try {
-      const { data } = await articleApi.getArticlesByCategory(params.categoryId)
+      const res = await articleApi.getArticlesByCategory(params.categoryId)
+      const payload = res.data.data || {}
       return {
-        articles: data.articles,
-        total: data.total,
-        categoryName: data.categoryName
+        articles: payload.articles || [],
+        total: payload.total || 0,
+        categoryName: payload.categoryName || params.categoryId
       }
     } catch (err) {
       error({ statusCode: 404, message: '分类不存在或已删除' })
+    }
+  },
+  head() {
+    const title = `${this.categoryName || '分类'} 文章`
+    return {
+      title,
+      meta: [
+        { hid: 'description', name: 'description', content: `${title}，共 ${this.total} 篇文章 - 我的个人博客` },
+        { hid: 'og:title', property: 'og:title', content: title },
+      ],
     }
   },
   data() {
@@ -65,12 +76,13 @@ export default {
     },
     async fetchArticles(page) {
       this.currentPage = page
-      const { data } = await articleApi.getArticlesByCategory(
+      const res = await articleApi.getArticlesByCategory(
         this.$route.params.categoryId,
         { page, pageSize: this.pageSize }
       )
-      this.articles = data.articles
-      this.total = data.total
+      const payload = res.data.data || {}
+      this.articles = payload.articles || []
+      this.total = payload.total || 0
     }
   }
 }

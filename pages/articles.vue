@@ -74,7 +74,7 @@
                   {{ tag }}
                 </el-tag>
               </div>
-              <div class="article-actions">
+              <div class="article-actions" v-if="$auth && $auth.isLoggedIn">
                 <el-button 
                   type="text" 
                   size="small" 
@@ -162,7 +162,7 @@ export default {
           this.total = total || 0
         }
       } catch (error) {
-        this.$message.error('获取文章列表失败')
+        if (process.client) this.$message.error('获取文章列表失败')
         this.articles = []
         this.total = 0
       } finally {
@@ -176,7 +176,7 @@ export default {
         this.categories = res.data.data || []
       } catch (error) {
         console.error('获取分类失败:', error)
-        this.$message.error('获取分类失败')
+        if (process.client) this.$message.error('获取分类失败')
       } finally {
         this.loadingCategories = false
       }
@@ -227,11 +227,10 @@ export default {
       }
     }
   },
-  created() {
-    this.fetchCategories()
-  },
   async fetch() {
-    this.fetchArticles()
+    // 必须 await：SSR 下 fetch 钩子会等 Promise 结束后再输出 HTML，
+    // 否则服务端拿到的是空列表且客户端不会重新拉取（页面卡在“加载中”）
+    await Promise.all([this.fetchArticles(), this.fetchCategories()])
   }
 }
 </script>

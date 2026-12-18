@@ -17,6 +17,17 @@
           <span class="category-count">({{ category.count }})</span>
         </el-tag>
       </div>
+
+      <div class="category-pages" v-if="categories.length">
+        <p>或浏览独立分类页：</p>
+        <nuxt-link
+          v-for="category in categories"
+          :key="`page_${category.value}`"
+          :to="`/article/category/${category.value}`"
+          class="category-page-link">
+          {{ category.label }}
+        </nuxt-link>
+      </div>
       
       <div class="article-list" v-if="selectedCategory">
         <h3>{{ selectedCategory.label }}下的文章</h3>
@@ -106,6 +117,28 @@ export default {
       }
     }
     
+    .category-pages {
+      margin: -10px 0 25px;
+
+      p {
+        margin: 0 0 8px;
+        color: #909399;
+        font-size: 13px;
+      }
+
+      .category-page-link {
+        display: inline-block;
+        margin: 0 12px 6px 0;
+        color: #409EFF;
+        text-decoration: none;
+        font-size: 13px;
+
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+
     .article-list {
       h3 {
         margin-bottom: 20px;
