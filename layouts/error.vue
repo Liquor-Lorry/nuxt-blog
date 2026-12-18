@@ -1,16 +1,24 @@
 <template>
-  <div class="http404-container">
-    <div class="http404" v-if="error.statusCode == 404">
-      <img src="@/assets/images/404.png" alt="404" class="pic-404" />
-      <div class="bullshit">
-        <div class="bullshit__headline">{{ message }}</div>
+  <div class="error-page-wrap">
+    <div class="error-inner">
+      <div class="error-code">{{ error.statusCode === 404 ? '404' : (error.statusCode || '500') }}</div>
 
-        <ul>
-          <li><nuxt-link to="/">返回首页</nuxt-link></li>
-        </ul>
+      <template v-if="error.statusCode === 404">
+        <div class="eyebrow">Page Not Found</div>
+        <h1>这一页走丢了</h1>
+        <p>{{ message }}</p>
+      </template>
+      <template v-else>
+        <div class="eyebrow">Server Error</div>
+        <h1>服务器开了个小差</h1>
+        <p>{{ error.message || '页面加载出错了，请稍后再试。' }}</p>
+      </template>
+
+      <div class="error-actions">
+        <nuxt-link class="btn btn--primary" to="/">返回首页</nuxt-link>
+        <nuxt-link class="btn btn--line" to="/articles">看看文章</nuxt-link>
       </div>
     </div>
-    <h2 v-else>500服务器错误</h2>
   </div>
 </template>
 
@@ -18,89 +26,70 @@
 export default {
   name: 'ErrorPage',
   layout: 'default',
-  transition: 'error-page',
+  props: ['error'],
   data() {
     return {
-      message: "抱歉，您访问的页面不存在或无权访问!",
-    };
+      message: '你访问的页面不存在，或者已经被移动到了别处。',
+    }
   },
-  props: ["error"],
-};
+  head() {
+    return {
+      title: this.error && this.error.statusCode === 404 ? '页面不存在' : '出错了',
+    }
+  },
+}
 </script>
 
 <style lang="scss" scoped>
-.http404-container {
-  min-height: 100%;
+.error-page-wrap {
   display: flex;
-  justify-content: center;
   align-items: center;
-  padding: 20px;
+  justify-content: center;
+  min-height: calc(100vh - var(--header-h) - 320px);
+  padding: 80px 20px 100px;
 }
-.http404 {
-  .pic-404 {
-    width: 400px;
+
+.error-inner {
+  max-width: 520px;
+  text-align: center;
+
+  .eyebrow {
+    justify-content: center;
+
+    &::after {
+      content: "";
+      width: 28px;
+      height: 1px;
+      background: var(--accent);
+    }
   }
-  .bullshit {
-    position: relative;
-    margin-bottom: 80px;
-    text-align: center;
-    &__oops {
-      font-size: 32px;
-      font-weight: bold;
-      line-height: 40px;
-      opacity: 0;
-      margin-bottom: 20px;
-      animation-name: slideUp;
-      animation-duration: 0.5s;
-      animation-fill-mode: forwards;
-    }
-    &__headline {
-      font-size: 20px;
-      line-height: 24px;
-      color: #9e9e9e;
-      opacity: 0;
-      margin-bottom: 25px;
-      animation-name: slideUp;
-      animation-duration: 0.5s;
-      animation-delay: 0.1s;
-      animation-fill-mode: forwards;
-    }
-    &__info {
-      font-size: 13px;
-      line-height: 21px;
-      color: grey;
-      opacity: 0;
-      margin-bottom: 40px;
-      animation-name: slideUp;
-      animation-duration: 0.5s;
-      animation-delay: 0.2s;
-      animation-fill-mode: forwards;
-    }
-    &__return-home {
-      float: left;
-      animation-name: slideUp;
-      animation-duration: 0.5s;
-      animation-delay: 0.3s;
-      animation-fill-mode: forwards;
-    }
-    @keyframes slideUp {
-      0% {
-        transform: translateY(60px);
-        opacity: 0;
-      }
-      100% {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
+
+  .error-code {
+    font: 400 clamp(110px, 18vw, 190px)/1 var(--font-serif);
+    color: var(--ink);
+    letter-spacing: -0.03em;
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    margin: 20px 0 12px;
+    font: 600 clamp(24px, 3vw, 32px)/1.3 var(--font-serif);
+    color: var(--ink);
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--ink-3);
   }
 }
 
-.error-page {
-  min-height: inherit;
+.error-actions {
   display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
 }
 </style>

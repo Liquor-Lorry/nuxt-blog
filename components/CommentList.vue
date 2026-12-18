@@ -1,182 +1,104 @@
 <template>
   <div class="comment-list">
+    <!-- 顶层加载态 / 空状态 -->
+    <template v-if="depth === 0">
+      <div v-if="loading && !localComments.length" class="comments-loading">
+        加载评论中…
+      </div>
+      <div v-else-if="!loading && !localComments.length" class="no-comments">
+        还没有评论，来说点什么吧。
+      </div>
+    </template>
+
     <div
       v-for="comment in localComments"
       :key="`${comment.id}-${depth}`"
-      class="comment-item"
+      class="comment"
     >
-      <div class="comment-header">
-        <el-avatar :size="30" :src="comment.avatar"></el-avatar>
-        <div class="comment-meta">
-          <h4>{{ comment.author }}</h4>
-          <span>{{ comment.date }}</span>
-        </div>
-      </div>
-      <div class="comment-content">{{ comment.content }}</div>
-      <div class="comment-actions">
-        <el-button type="text" size="small" @click="toReply(comment)">
-          回复
-        </el-button>
-        <el-button class="like-btn" type="text" size="small" @click="like(comment)">
-          <i class="el-icon-star-off"></i> {{ comment.likes }}
-        </el-button>
-      </div>
+      <img
+        class="avatar"
+        :src="avatarOf(comment)"
+        alt="访客头像"
+        @error="handleAvatarError"
+      />
 
-      <!-- 回复表单 -->
-      <div
-        v-if="
-          replyTo &&
-          comment &&
-          replyTo.id === comment.id &&
-          replyTo.type === 'comment'
-        "
-        class="reply-form"
-      >
-        <el-input
-          v-model="replyContent"
-          placeholder="写下你的回复..."
-          type="textarea"
-          :rows="2"
-          class="reply-input"
-          ref="replyInput"
-        ></el-input>
-        <div class="reply-form-actions">
-          <el-button
-            type="text"
-            size="small"
-            @click="cancelReply"
-            style="color: #999"
-            >取消</el-button
-          >
-          <el-button
-            type="text"
-            size="small"
-            @click="submitReply"
-            :loading="submittingReply"
-          >
-            回复
-          </el-button>
+      <div class="comment__main">
+        <div class="comment__head">
+          <b>{{ comment.author || '访客' }}</b>
+          <time>{{ formatDateTime(comment.date) }}</time>
         </div>
-      </div>
-      <div
-        class="comment-replies"
-        v-if="comment.replies && comment.replies.length > 0"
-      >
-        <div
-          v-for="(reply, replyIndex) in comment.replies"
-          :key="`${reply?.id}-${replyIndex}-${depth}`"
-          class="reply-item"
-          :style="{ marginLeft: `${depth * 30}px`, position: 'relative' }"
+
+        <p class="comment__body">{{ comment.content }}</p>
+
+        <div class="comment__actions">
+          <button type="button" @click="toReply(comment)">
+            <svg class="icon"><use href="#i-reply" /></svg>回复
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-liked': !!likedIds[comment.id] }"
+            :title="likedIds[comment.id] ? '已赞' : '点赞'"
+            @click="like(comment)"
+          >
+            <svg class="icon"><use href="#i-heart" /></svg>{{ comment.likes || 0 }}
+          </button>
+        </div>
+
+        <!-- 回复表单（每个组件实例同时只展开一个） -->
+        <form
+          v-if="replyTo && String(replyTo.id) === String(comment.id)"
+          class="reply-form"
+          @submit.prevent="submitReply"
         >
-          <!-- 连接线：仅在嵌套回复有子回复时显示 -->
-          <div
-            class="reply-connector"
-            :style="{ left: `${15 + depth * 30}px`, top: '15px', height: 'calc(100% - 30px)' }"
-            v-if="depth > 0 && reply.replies && reply.replies.length > 1"
-          ></div>
-          <template>
-            <!-- 回复项模板结构 -->
-            <div class="reply-item">
-              <div class="reply-header">
-                <el-avatar :size="30" :src="reply.avatar"></el-avatar>
-                <div class="comment-meta">
-                  <h4>{{ reply.author }}</h4>
-                  <span>{{ reply.date }}</span>
-                </div>
-              </div>
-              <div class="reply-content">
-                <span>{{ reply.content }}</span>
-                <div class="comment-actions">
-                  <el-button
-                    type="text"
-                    size="small"
-                    @click="toReply(comment, reply)"
-                    >回复</el-button
-                  >
-                  <el-button class="like-btn" type="text" size="small" @click="like(reply)">
-                    <i class="el-icon-star-off"></i> {{ reply.likes }}
-                  </el-button>
-                </div>
-                <!-- 嵌套回复表单 -->
-                <div
-                  v-if="
-                    replyTo && replyTo.id === reply.id && replyTo.type === 'reply'
-                  "
-                  class="nested-reply-form"
-                >
-                  <el-input
-                    v-model="replyContent"
-                    :placeholder="`回复 @${replyTo.author}...`"
-                    type="textarea"
-                    :rows="2"
-                    class="reply-input"
-                    ref="replyInput"
-                  ></el-input>
-                  <div class="reply-form-actions">
-                    <el-button
-                      type="text"
-                      size="small"
-                      @click="cancelReply"
-                      style="color: #999"
-                      >取消</el-button
-                    >
-                    <el-button
-                      type="text"
-                      size="small"
-                      @click="submitReply"
-                      :loading="submittingReply"
-                    >
-                      回复
-                    </el-button>
-                  </div>
-                </div>
-                <!-- 递归渲染嵌套回复 -->
-                <div v-if="reply.replies && reply.replies.length > 0">
-                  <comment-list
-                    :comments="reply.replies"
-                    :depth="depth + 1"
-                    :articleId="articleId"
-                  ></comment-list>
-                </div>
-              </div>
-            </div>
-          </template>
+          <textarea
+            ref="replyInput"
+            v-model="replyContent"
+            rows="3"
+            :placeholder="`回复 @${replyTo.author}…`"
+            aria-label="回复内容"
+            maxlength="1000"
+          ></textarea>
+          <div class="reply-form__actions">
+            <button type="button" class="reply-cancel" @click="cancelReply">
+              取消
+            </button>
+            <button
+              type="submit"
+              class="btn btn--accent btn--sm"
+              :disabled="submittingReply"
+            >
+              {{ submittingReply ? '提交中…' : '回复' }}
+            </button>
+          </div>
+        </form>
+
+        <!-- 递归渲染子回复 -->
+        <div
+          v-if="comment.replies && comment.replies.length"
+          class="replies"
+        >
+          <comment-list
+            :comments="comment.replies"
+            :depth="depth + 1"
+            :article-id="articleId"
+            :root-id="depth === 0 ? comment.id : rootId"
+            @refresh="requestRefresh"
+            @count-change="$emit('count-change', $event)"
+          ></comment-list>
         </div>
       </div>
-    </div>
-    <div
-      v-if="loading"
-      class="loading-comments"
-      v-loading="loading"
-      element-loading-spinner="el-icon-loading"
-    >
-      <p>加载评论中...</p>
-    </div>
-    <div
-      v-if="!hasAnyComments && depth === 0"
-      class="no-comments"
-    >
-      <p>暂无评论，快来发表第一条评论吧~</p>
     </div>
   </div>
 </template>
 
 <script>
-import commentApi from "@/api/comment";
+import commentApi from '@/api/comment'
+import { formatDateTime } from '@/utils/category'
 
 export default {
-  computed: {
-    hasAnyComments() {
-      const checkComments = (comments) => {
-            if (!comments || comments.length === 0) return false;
-            return true;
-          };
-      return checkComments(this.depth === 0 ? this.localComments : this.comments);
-    }
-  },
-
-  name: "CommentList",
+  name: 'CommentList',
   props: {
+    // 0 = 顶层列表；>0 = 递归渲染子回复
     depth: {
       type: Number,
       default: 0,
@@ -189,256 +111,152 @@ export default {
       type: Array,
       default: () => [],
     },
+    // 递归层级中保存的顶层评论 id（回复接口的 targetId）
+    rootId: {
+      type: [String, Number],
+      default: null,
+    },
   },
   data() {
     return {
       localComments: [],
       loading: false,
-      replyTo: null, // 存储当前回复目标 { id: '', type: 'comment|reply', author: '' }
-      replyContent: "",
+      replyTo: null, // { id, author, rootId, isTopLevel }
+      replyContent: '',
       submittingReply: false,
-    };
+      likedIds: {},
+      defaultAvatar: require('@/assets/images/avatar.jpg'),
+    }
   },
   watch: {
     comments: {
       immediate: true,
       deep: true,
       handler(newVal) {
-        // 只有子组件才响应comments prop变化
+        // 只有递归子组件跟随 comments prop 更新
         if (this.depth > 0) {
-          this.localComments = newVal ? [...newVal] : [];
+          this.localComments = Array.isArray(newVal) ? [...newVal] : []
         }
       },
     },
   },
   mounted() {
-    // 仅顶层评论组件加载数据，避免递归组件重复请求
+    // 仅顶层实例负责拉取数据，避免递归组件重复请求
     if (this.depth === 0) {
-      this.fetchComments();
+      this.fetchComments()
     }
   },
   methods: {
-    // 移除强制深度处理，使用API原始数据
-    async fetchComments() {
-      this.loading = true;
-      try {
-        const { data } = await commentApi.getCommentsByArticle(this.articleId);
-        // 直接使用API返回的评论数据，不做额外层级处理
-        // 规范化评论数据，确保replies数组存在
-        this.localComments = (data.data.comments || []).map((comment) => ({
-          ...comment,
-          replies: comment.replies || [],
-        }));
-      } catch (error) {
-        this.$message.error("加载评论失败，请重试");
-      } finally {
-        this.loading = false;
+    formatDateTime,
+    avatarOf(comment) {
+      const url = comment && comment.avatar
+      // 仅使用有效的远程头像地址；历史数据里的本地占位路径直接回退默认头像，避免 404
+      if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url
+      return this.defaultAvatar
+    },
+    handleAvatarError(e) {
+      // 头像地址失效时回退到默认头像，避免出现破图
+      if (e && e.target && e.target.src !== this.defaultAvatar) {
+        e.target.src = this.defaultAvatar
       }
     },
-    toReply(targetComment, parentReply = null) {
-      // 区分评论和回复类型
-      const isReply = !!parentReply;
-      const targetType = isReply ? "reply" : "comment";
-      const targetId = isReply ? parentReply.id : targetComment.id;
-      const rootId = targetComment.id; // 始终保留顶级评论ID
-
+    normalizeList(raw) {
+      return (Array.isArray(raw) ? raw : []).map((comment) => ({
+        ...comment,
+        replies: Array.isArray(comment.replies) ? comment.replies : [],
+      }))
+    },
+    countTree(list) {
+      return (list || []).reduce(
+        (sum, item) => sum + 1 + this.countTree(item.replies),
+        0
+      )
+    },
+    async fetchComments() {
+      this.loading = true
+      try {
+        const { data } = await commentApi.getCommentsByArticle(this.articleId)
+        const payload = data && data.data
+        // 兼容两种返回：data 直接是评论数组，或 { comments: [...] }
+        const raw = Array.isArray(payload)
+          ? payload
+          : (payload && payload.comments) || []
+        this.localComments = this.normalizeList(raw)
+        this.$emit('count-change', this.countTree(this.localComments))
+      } catch (error) {
+        this.$message.error('加载评论失败，请重试')
+      } finally {
+        this.loading = false
+      }
+    },
+    // 子层级提交回复后，把刷新请求逐级冒泡到顶层组件
+    requestRefresh() {
+      if (this.depth === 0) {
+        this.fetchComments()
+      } else {
+        this.$emit('refresh')
+      }
+    },
+    toReply(comment) {
       this.replyTo = {
-        id: targetId,
-        rootId: rootId,
-        type: targetType,
-        author: isReply ? parentReply.author : targetComment.author,
-        parentId: isReply ? parentReply.id : null,
-      };
-      this.replyContent = "";
+        id: comment.id,
+        author: comment.author || '访客',
+        rootId: this.depth === 0 ? comment.id : (this.rootId || comment.id),
+        isTopLevel: this.depth === 0,
+      }
+      this.replyContent = ''
       this.$nextTick(() => {
-        const input = this.$refs.replyInput;
-        if (input && input[0]) input[0].focus();
-      });
+        const input = this.$refs.replyInput
+        if (input && input.focus) input.focus()
+      })
     },
     cancelReply() {
-      this.replyTo = null;
-      this.replyContent = "";
+      this.replyTo = null
+      this.replyContent = ''
     },
     async submitReply() {
-      if (!this.replyContent.trim()) {
-        this.$message.warning("回复内容不能为空");
-        return;
+      if (!this.replyTo) return
+      const text = this.replyContent.trim()
+      if (!text) {
+        this.$message.warning('回复内容不能为空')
+        return
       }
-
-      this.submittingReply = true;
+      if (this.submittingReply) return
+      this.submittingReply = true
       try {
+        // 回复顶层评论：targetId = 顶层评论 id，parentReplyId = null
+        // 回复楼中楼：targetId = 顶层评论 id，parentReplyId = 目标回复 id
         const payload = {
-          parentReplyId: this.replyTo.parentId,
+          parentReplyId: this.replyTo.isTopLevel ? null : this.replyTo.id,
           targetId: this.replyTo.rootId,
-          content: this.replyContent,
+          content: text,
           articleId: this.articleId,
-        };
-
-        const { data } = await commentApi.replyToComment(payload);
-        const newReply = data && data.data && data.data.reply;
-        const targetId = payload.parentReplyId || payload.targetId;
-
-        // 在本地已加载的数据上即时插入，key 用 id 保证响应式
-        const addReplyToComments = (comments) => {
-          for (const item of comments || []) {
-            if (String(item.id) === String(targetId)) {
-              item.replies = item.replies || [];
-              if (newReply) item.replies.push(newReply);
-              return true;
-            }
-            if (item.replies && item.replies.length && addReplyToComments(item.replies)) {
-              return true;
-            }
-          }
-          return false;
-        };
-        addReplyToComments(this.localComments);
-        this.cancelReply();
-        this.$message.success("回复成功");
-        this.fetchComments();
+        }
+        await commentApi.replyToComment(payload)
+        this.cancelReply()
+        this.$message.success('回复成功')
+        this.requestRefresh()
       } catch (error) {
-        this.$message.error("回复失败，请重试");
+        this.$message.error('回复失败，请重试')
       } finally {
-        this.submittingReply = false;
+        this.submittingReply = false
       }
     },
     async like(comment) {
       try {
-        const res = await commentApi.likeComment(comment.id);
-        const likes = res && res.data && res.data.data && res.data.data.likes;
-        this.$set(comment, "likes", typeof likes === "number" ? likes : (comment.likes || 0) + 1);
+        const res = await commentApi.likeComment(comment.id)
+        const likes =
+          res && res.data && res.data.data && res.data.data.likes
+        this.$set(
+          comment,
+          'likes',
+          typeof likes === 'number' ? likes : (comment.likes || 0) + 1
+        )
+        this.$set(this.likedIds, comment.id, true)
       } catch (error) {
-        this.$message.error("点赞失败，请重试");
+        this.$message.error('点赞失败，请重试')
       }
     },
   },
-  ref: "commentList",
-};
+}
 </script>
-
-<style lang="scss" scoped>
-.comment-list {
-  .comment-item, .reply-item {
-    padding: 8px 15px;
-    background: #fff;
-    border-radius: 8px;
-    // box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-
-    .comment-header, .reply-header {
-      display: flex;
-      align-items: center;
-      margin-bottom: 12px;
-
-      .el-avatar {
-        margin-right: 12px;
-      }
-
-      .comment-meta, .reply-meta {
-        h4 {
-          margin: 0 0 4px;
-          font-size: 14px;
-          color: #333;
-        }
-        span {
-          color: #999;
-          font-size: 12px;
-        }
-      }
-    }
-
-    .comment-content, .reply-content span {
-      color: #666;
-      font-size: 14px;
-      line-height: 1.6;
-      margin-bottom: 12px;
-      margin-left: 8px;
-      display: block;
-    }
-
-    .comment-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-  
-      .el-button {
-        // color: #666;
-        font-size: 12px;
-        padding: 2px 8px;
-        border-radius: 12px;
-        transition: all 0.2s;
-  
-        &.like-btn {
-          color: #f7c217;
-          i {
-            color: inherit;
-          }
-        }
-      }
-  
-      // 嵌套回复按钮样式
-      .reply-content & {
-        .el-button {
-          font-size: 12px;
-          // color: #666;
-          padding: 1px 6px;
-        }
-      }
-    }
-  }
-
-  .reply-item {
-    background: #fff;
-    box-shadow: none;
-    position: relative;
-
-    &:before {
-      content: '';
-      position: absolute;
-      left: -20px;
-      top: 24px;
-      width: 16px;
-      height: 1px;
-      background: #eee;
-    }
-  }
-}
-
-.loading-comments {
-    text-align: center;
-    padding: 20px;
-    color: #666;
-  }
-
-  .no-comments {
-    text-align: center;
-    padding: 30px;
-    color: #999;
-    background: #f9f9f9;
-    border-radius: 4px;
-  }
-</style>
-
-<style lang="scss" scoped>
-.reply-item {
-  .comment-meta {
-    h4 {
-      font-size: 13px !important;
-      margin-right: 8px;
-    }
-    span {
-      font-size: 12px;
-      color: #999;
-    }
-  }
-
-  .reply-content span {
-    font-size: 13px !important;
-    line-height: 1.5;
-    margin: 8px 0;
-  }
-
-  &:before {
-    top: 18px !important;
-  }
-}
-</style>

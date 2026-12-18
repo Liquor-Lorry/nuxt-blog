@@ -1,0 +1,557 @@
+// ============================================================
+// 墨纸 Ink & Paper —— 设计令牌与基础样式
+// 改主题 / 换配色只需要改这一份文件里的变量
+// ============================================================
+
+// ---------- 1. Tokens（亮色） ----------
+:root {
+  // 底色 / 表面
+  --paper: #f7f3ec;
+  --paper-2: #efe9de;
+  --surface: #fffdf9;
+
+  // 文字
+  --ink: #1f1b16;
+  --ink-2: #4d463e;
+  --ink-3: #857c71;
+  --ink-4: #b3aa9d;
+
+  // 线条
+  --line: #e5ddd0;
+  --line-2: #d3c8b8;
+
+  // 强调色（朱砂）与辅助色
+  --accent: #c4472a;
+  --accent-hover: #a93a20;
+  --accent-soft: #f5e3db;
+  --moss: #3e6b57;
+  --moss-soft: #e4eee8;
+
+  // 页脚
+  --footer-bg: #211c16;
+  --footer-fg: #d8cfc2;
+  --footer-muted: #8c8172;
+
+  // 阴影
+  --shadow-1: 0 1px 2px rgba(31, 27, 22, 0.05);
+  --shadow-2: 0 24px 60px -28px rgba(31, 27, 22, 0.35);
+
+  // 圆角
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --radius-pill: 999px;
+
+  // 字体
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong,
+    Georgia, "Times New Roman", serif;
+  --font-sans: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  // 布局
+  --header-h: 68px;
+  --container: 1160px;
+  --read-width: 720px;
+
+  // 动效
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  // 分类色（只用于圆点 / 卡片顶线）
+  --c-frontend: #3d6a8f;
+  --c-backend: #6b5b95;
+  --c-life: #c07a3e;
+  --c-tools: #3f7d6b;
+  --c-experience: #a85764;
+  --c-others: #7c756c;
+}
+
+// ---------- 2. Tokens（暗色） ----------
+[data-theme="dark"] {
+  --paper: #16130f;
+  --paper-2: #221d17;
+  --surface: #1d1914;
+
+  --ink: #efe8dd;
+  --ink-2: #cfc5b6;
+  --ink-3: #968c7e;
+  --ink-4: #6b6257;
+
+  --line: #2e2820;
+  --line-2: #423a30;
+
+  --accent: #e2674a;
+  --accent-hover: #f07a5e;
+  --accent-soft: #3a221b;
+  --moss: #7fae98;
+  --moss-soft: #1f2e27;
+
+  --footer-bg: #0e0c09;
+  --footer-fg: #cfc5b6;
+  --footer-muted: #6b6257;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+
+  --c-frontend: #7fa5c9;
+  --c-backend: #a899cf;
+  --c-life: #dba36c;
+  --c-tools: #7cb3a0;
+  --c-experience: #d08894;
+  --c-others: #a79e93;
+}
+
+// ---------- 3. Reset & Base ----------
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 400 16px/1.75 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+// 细滚动条
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 999px;
+  border: 3px solid var(--paper);
+}
+
+// ---------- 4. 布局工具类 ----------
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 32px;
+
+  @media (max-width: 760px) {
+    padding: 0 20px;
+  }
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+// 粘底页脚：内容不足一屏时页脚贴住视口底部
+// 避免筛选 / 空列表时页脚上下跳动、页脚下方露出一截纸色空白
+.layout-container {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex: 1 0 auto;
+    min-width: 0;
+  }
+}
+
+// ---------- 5. 通用组件类 ----------
+// 小标签（Eyebrow）
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  text-transform: uppercase;
+
+  &::before {
+    content: "";
+    width: 28px;
+    height: 1px;
+    background: var(--accent);
+  }
+}
+
+// 按钮
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font: 500 14px/1 var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  background: transparent;
+  transition: background-color 0.18s, color 0.18s, border-color 0.18s,
+    transform 0.18s;
+
+  &--primary {
+    background: var(--ink);
+    color: var(--paper);
+    &:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+  }
+
+  &--accent {
+    background: var(--accent);
+    color: #fff;
+    &:hover {
+      background: var(--accent-hover);
+    }
+  }
+
+  &--line {
+    border-color: var(--line-2);
+    color: var(--ink-2);
+    background: transparent;
+    &:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+  }
+
+  &--sm {
+    height: 34px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+// 文字链接按钮（管理操作等）
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 12.5px/1 var(--font-sans);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color 0.18s;
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  &--danger:hover {
+    color: var(--accent);
+  }
+}
+
+.read-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ink);
+  font: 500 14px/1 var(--font-sans);
+  color: var(--ink);
+  transition: color 0.18s, border-color 0.18s, gap 0.18s var(--ease);
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    gap: 13px;
+  }
+
+  .icon {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+// 分类色点：<i class="cat-dot cat-dot--frontend"></i>
+.cat-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--c-others);
+
+  &--frontend { background: var(--c-frontend); }
+  &--backend { background: var(--c-backend); }
+  &--life { background: var(--c-life); }
+  &--tools { background: var(--c-tools); }
+  &--experience { background: var(--c-experience); }
+  &--others { background: var(--c-others); }
+}
+
+// 元信息行
+.meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font: 500 12.5px/1 var(--font-mono);
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+
+  .sep {
+    color: var(--ink-4);
+  }
+}
+
+// 标签文字行（不带边框）
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font: 500 12.5px/1 var(--font-mono);
+  color: var(--ink-3);
+
+  a {
+    transition: color 0.18s;
+    &:hover {
+      color: var(--accent);
+    }
+  }
+}
+
+// 目录行（PostRow）
+.post-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 22px;
+  align-items: start;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--line);
+
+  &__date {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 5px;
+
+    .d {
+      font: 500 15px/1 var(--font-mono);
+      color: var(--ink-2);
+      letter-spacing: 0.02em;
+    }
+    .y {
+      font: 400 11.5px/1 var(--font-mono);
+      color: var(--ink-4);
+    }
+  }
+
+  &__main {
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0 0 6px;
+    font: 600 21px/1.45 var(--font-serif);
+    color: var(--ink);
+    letter-spacing: 0.01em;
+
+    a {
+      transition: color 0.18s;
+    }
+  }
+
+  &:hover &__title a {
+    color: var(--accent);
+  }
+
+  &__excerpt {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--ink-3);
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 11px;
+    font: 500 12.5px/1 var(--font-mono);
+    color: var(--ink-3);
+
+    .cat {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tag {
+      color: var(--ink-4);
+      transition: color 0.18s;
+      &:hover {
+        color: var(--accent);
+      }
+    }
+  }
+
+  // 右列：阅读量与「编辑 / 删除」共用同一条右对齐基线（贴齐行右缘）
+  &__side {
+    padding-top: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    font: 500 12.5px/1 var(--font-mono);
+    color: var(--ink-4);
+    white-space: nowrap;
+  }
+
+  &__views {
+    line-height: 1.2;
+  }
+
+  &__admin {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--font-sans);
+    line-height: 1;
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 22px 0;
+
+    &__date {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding-top: 0;
+    }
+
+    &__title {
+      font-size: 19px;
+    }
+
+    &__excerpt {
+      -webkit-line-clamp: 2;
+    }
+
+    // 移动端默认不显示右列（阅读量已并进脚注），登录态只保留右对齐的操作行
+    &__side {
+      display: none;
+    }
+
+    &--admin &__side {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+      padding-top: 0;
+      margin-top: 6px;
+    }
+
+    &--admin &__views {
+      display: none;
+    }
+  }
+}
+
+// ---------- 6. 页面过渡（window 滚动，不再用 absolute 叠层） ----------
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.18s ease;
+}
+.page-enter,
+.page-leave-to {
+  opacity: 0;
+}
+
+// 图片懒加载等占位
+img {
+  background-color: var(--paper-2);
+}

@@ -1,569 +1,241 @@
 <template>
-  <div class="home-container">
-    <!-- 顶部 Banner -->
-    <div class="banner-section">
-      <el-carousel height="300px" :interval="5000">
-        <el-carousel-item v-for="item in banners" :key="item.id">
-          <div
-            class="banner-item"
-            :style="{ backgroundImage: `url(${item.image})`, cursor: item.toDetails ? 'pointer' : 'auto' }"
-            @click="toDetailsClick(item)"
-          >
-            <div class="banner-content">
-              <h2>{{ item.title }}</h2>
-              <p>{{ item.description }}</p>
-            </div>
-          </div>
-        </el-carousel-item>
-      </el-carousel>
-    </div>
+  <div class="home-page">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="eyebrow">Personal Blog · 记录与思考</div>
+      <h1 class="hero-title">把写过的东西，<br /><em>留在这里。</em></h1>
+      <p class="hero-sub">
+        前端开发工程师 Lorry 的私人博客。写 Vue 与工程化实践，写组件与动画的小技巧，也记一些生活里的小事。
+      </p>
+      <div class="hero-foot">
+        <img class="avatar" :src="avatarImg" alt="Lorry 的头像" />
+        <span class="who"><b>Lorry</b> · 前端开发工程师 · 长沙</span>
+        <div class="hero-links">
+          <a :href="contact.github" target="_blank" rel="noopener">
+            GitHub <svg class="icon"><use href="#i-ne" /></svg>
+          </a>
+          <a :href="contact.email">
+            Email <svg class="icon"><use href="#i-ne" /></svg>
+          </a>
+          <nuxt-link to="/about">
+            关于 <svg class="icon"><use href="#i-ne" /></svg>
+          </nuxt-link>
+        </div>
+      </div>
+    </section>
 
-    <el-row :gutter="20">
-      <!-- 左侧主要内容区 -->
-      <el-col :span="16">
-        <!-- 推荐文章 -->
-        <div class="featured-articles">
-          <div class="section-header">
-            <h3><i class="el-icon-star-on"></i> 推荐文章</h3>
+    <div class="container home-grid">
+      <div class="home-main">
+        <!-- 置顶精选 -->
+        <article v-if="featured" class="featured">
+          <div class="featured__idx">
+            <span class="num">01</span>
+            <span class="lab">置顶 / FEATURED</span>
           </div>
-          <el-row :gutter="20">
-            <el-col
-              :span="12"
-              v-for="article in featuredArticles"
-              :key="article.id"
-            >
-              <el-card
-                class="featured-item"
-                @click.native="readMore(article.id)"
+          <div class="featured__body">
+            <div class="meta-row">
+              <i class="cat-dot" :class="featuredTone"></i>{{ featuredLabel }}
+              <span class="sep">/</span>{{ featuredDate }}
+              <span class="sep">/</span>{{ featured.views || 0 }} 次阅读
+            </div>
+            <h2 class="featured__title">
+              <nuxt-link :to="`/article/detail/${featured.id}`">
+                {{ featured.title }}
+              </nuxt-link>
+            </h2>
+            <p v-if="featured.summary" class="featured__summary">
+              {{ featured.summary }}
+            </p>
+            <div v-if="featured.tags && featured.tags.length" class="tag-row">
+              <nuxt-link
+                v-for="tag in featured.tags"
+                :key="tag"
+                :to="{ path: '/articles', query: { tag } }"
               >
-                <img :src="article.cover" class="featured-image" />
-                <div class="featured-info">
-                  <h4>{{ article.title }}</h4>
-                  <p>{{ article.summary }}</p>
-                </div>
-              </el-card>
-            </el-col>
-          </el-row>
+                # {{ tag }}
+              </nuxt-link>
+            </div>
+            <nuxt-link class="read-link" :to="`/article/detail/${featured.id}`">
+              阅读全文 <svg class="icon"><use href="#i-arrow" /></svg>
+            </nuxt-link>
+          </div>
+        </article>
+
+        <!-- 最新文章 -->
+        <div class="section-head">
+          <h2>最新文章</h2>
+          <span class="count">共 {{ stats.articles }} 篇</span>
+          <nuxt-link class="more" to="/articles">
+            全部文章 <svg class="icon"><use href="#i-arrow" /></svg>
+          </nuxt-link>
         </div>
 
-        <!-- 最新文章列表 -->
-        <div class="latest-articles">
-          <div class="section-header">
-            <h3><i class="el-icon-time"></i> 最新文章</h3>
+        <ol v-if="latest.length" class="post-list">
+          <PostRow v-for="post in latest" :key="post.id" :post="post" />
+        </ol>
+        <p v-else class="home-empty">还没有更多文章，去写一篇吧。</p>
+      </div>
+
+      <!-- 侧栏 -->
+      <aside class="home-aside">
+        <div class="author-card">
+          <img class="avatar" :src="avatarImg" alt="Lorry" />
+          <h3>Lorry</h3>
+          <p class="role">前端开发工程师 · 长沙</p>
+          <p class="bio">
+            用 Vue 写界面，也写一点文字。相信把东西写下来，才算真的想明白。
+          </p>
+          <div class="author-stats">
+            <div><b>{{ stats.articles }}</b><span>文章</span></div>
+            <div><b>{{ stats.categories }}</b><span>分类</span></div>
+            <div><b>{{ stats.tags }}</b><span>标签</span></div>
           </div>
-          <el-card
-            v-for="article in articles"
-            :key="article.id"
-            class="article-item"
-            @click.native="readMore(article.id)"
-          >
-            <div class="article-content">
-              <h2>{{ article.title }}</h2>
-              <p class="article-meta">
-                <span><i class="el-icon-date"></i> {{ article.date }}</span>
-                <span
-                  ><i class="el-icon-view"></i> {{ article.views }} 阅读</span
-                >
-                <span
-                  ><i class="el-icon-collection-tag"></i>
-                  {{ article.categoryName }}</span
-                >
-              </p>
-              <p class="article-summary">{{ article.summary }}</p>
-              <div class="article-tags">
-                <el-tag
-                  v-for="tag in article.tags"
-                  :key="tag"
-                  size="small"
-                  effect="plain"
-                >
-                  {{ tag }}
-                </el-tag>
-              </div>
-            </div>
-          </el-card>
+          <div class="author-social">
+            <a :href="contact.github" target="_blank" rel="noopener">GitHub</a>
+            <a :href="contact.email">Email</a>
+            <nuxt-link to="/about">关于</nuxt-link>
+          </div>
         </div>
-      </el-col>
 
-      <!-- 右侧边栏 -->
-      <el-col :span="8">
-        <!-- 个人简介 -->
-        <el-card class="sidebar-card profile-card">
-          <div class="profile">
-            <el-avatar
-              :size="100"
-              :src="require('@/assets/images/avatar.jpg')"
-            ></el-avatar>
-            <h4>Lorry</h4>
-            <p>前端开发工程师，热爱技术分享</p>
-            <div class="profile-stats">
-              <div class="stat-item">
-                <h5>文章</h5>
-                <span>{{ stats.articles }}</span>
-              </div>
-              <div class="stat-item">
-                <h5>分类</h5>
-                <span>{{ stats.categories }}</span>
-              </div>
-              <div class="stat-item">
-                <h5>标签</h5>
-                <span>{{ stats.tags }}</span>
-              </div>
-            </div>
+        <div class="aside-block">
+          <div class="aside-title">
+            <span>分类</span>
+            <nuxt-link to="/categories">全部 →</nuxt-link>
           </div>
-        </el-card>
-
-        <!-- 标签云 -->
-        <el-card class="sidebar-card">
-          <div slot="header">
-            <h3><i class="el-icon-collection-tag"></i> 标签云</h3>
-          </div>
-          <div class="tag-cloud">
-            <el-tag
-              v-for="tag in tags"
-              :key="tag.name"
-              :type="tag.type"
-              size="small"
-              class="tag-item"
-              @click="filterByTag(tag.name)"
-            >
-              {{ tag.name }}
-              <span class="tag-count">({{ tag.count }})</span>
-            </el-tag>
-          </div>
-        </el-card>
-
-        <!-- 热门文章 -->
-        <el-card class="sidebar-card">
-          <div slot="header">
-            <h3><i class="el-icon-hot-water"></i> 热门文章</h3>
-          </div>
-          <ul class="popular-list">
-            <li
-              v-for="article in popularArticles"
-              :key="article.id"
-              @click="readMore(article.id)"
-            >
-              <span class="article-title">{{ article.title }}</span>
-              <span class="view-count">
-                <i class="el-icon-view"></i> {{ article.views }}
-              </span>
+          <ul class="cat-list">
+            <li v-for="cat in categoryList" :key="cat.value">
+              <nuxt-link :to="`/article/category/${cat.value}`">
+                <i class="cat-dot" :class="cat.tone"></i>{{ cat.label }}
+                <span class="n">{{ cat.count }}</span>
+              </nuxt-link>
             </li>
           </ul>
-        </el-card>
-      </el-col>
-    </el-row>
+        </div>
+
+        <div v-if="popular.length" class="aside-block">
+          <div class="aside-title"><span>最多阅读</span></div>
+          <ol class="rank-list">
+            <li v-for="(post, idx) in popular" :key="post.id">
+              <span class="n">{{ pad(idx + 1) }}</span>
+              <nuxt-link :to="`/article/detail/${post.id}`">{{ post.title }}</nuxt-link>
+              <span class="v">{{ post.views || 0 }}</span>
+            </li>
+          </ol>
+        </div>
+      </aside>
+    </div>
   </div>
 </template>
 
 <script>
-import articleApi from "@/api/article";
+import articleApi from '@/api/article'
+import PostRow from '@/components/PostRow.vue'
+import {
+  categoryLabel,
+  categoryTone,
+  fullDate,
+} from '@/utils/category'
 
 export default {
-  name: "HomePage",
+  name: 'HomePage',
+  components: { PostRow },
   async asyncData() {
+    const empty = {
+      allArticles: [],
+      categories: [],
+      featuredArticle: null,
+    }
     try {
-      // 获取分类列表
-      const categoriesRes = await articleApi.getCategories();
-      const categories = categoriesRes.data.data.slice(0, 6); // 取前6个分类
+      // 三件事并行：全部文章（统计/列表/热门）、分类、置顶精选
+      const [catRes, allRes, featuredRes] = await Promise.all([
+        articleApi.getCategories(),
+        articleApi.getArticles({ sort: 'newest', pageSize: 1000 }),
+        articleApi
+          .getArticles({ featured: true, pageSize: 1 })
+          .catch(() => null),
+      ])
+      const all = (allRes && allRes.data && allRes.data.data && allRes.data.data.articles) || []
+      const cats = (catRes && catRes.data && catRes.data.data) || []
+      const featuredList =
+        (featuredRes && featuredRes.data && featuredRes.data.data && featuredRes.data.data.articles) || []
 
-      // 为每个分类获取最新文章
-      const articleRequests = categories.map((cat) =>
-        articleApi.getArticles({
-          category: cat.value,
-          sort: "newest",
-          order: "desc",
-          pageSize: 1,
-        })
-      );
-
-      // 并行获取所有数据：分类文章、推荐文章、最新文章、热门文章
-      const [articleResponses, featuredRes, latestRes, popularRes] =
-        await Promise.all([
-          Promise.all(articleRequests), // 所有分类文章的响应
-          articleApi.getArticles({ featured: true, pageSize: 2 }),
-          articleApi.getArticles({
-            sort: "newest",
-            order: "desc",
-            pageSize: 5,
-          }),
-          articleApi.getArticles({ sort: "views", order: "desc", pageSize: 3 }),
-        ]);
-      // 从文章数据中提取标签
-      const allTags = [];
-      latestRes.data.data?.articles?.forEach((article) => {
-        if (article.tags && article.tags.length) {
-          article.tags.forEach((tag) => {
-            const existingTag = allTags.find((t) => t.name === tag);
-            if (existingTag) {
-              existingTag.count++;
-            } else {
-              allTags.push({ name: tag, count: 1 });
-            }
-          });
-        }
-      });
-      // 生成统计数据
-      const stats = {
-        articles: latestRes.data.data.total || 0,
-        categories: categoriesRes.data.data.length || 0,
-        tags: allTags.length,
-      };
       return {
-        // 使用分类数据作为轮播图替代方案
-        banners: categories.map((cat, index) => {
-          const articleRes = articleResponses[index];
-          const articles = articleRes?.data?.data?.articles || [];
-
-          if (articles.length > 0) {
-            const article = articles[0];
-            return {
-              id: article.id,
-              title: article.title,
-              description: article.summary || `${cat.label}分类下的文章`,
-              image:
-                article.cover ||
-                `https://picsum.photos/1200/300?random=${index + cat.id}`,
-              toDetails: true,
-            };
-          } else {
-            return {
-              id: `category_${cat.id}`,
-              title: cat.label,
-              description: `${cat.label}分类下的文章`,
-              image: `https://picsum.photos/1200/300?random=${index + cat.id}`,
-              toDetails: false,
-            };
-          }
-        }),
-        featuredArticles: featuredRes.data.data.articles || [],
-        articles: latestRes.data.data.articles || [],
-        popularArticles: popularRes.data.data.articles || [],
-        stats,
-        tags: allTags.slice(0, 6),
-      };
+        allArticles: Array.isArray(all) ? all : [],
+        categories: Array.isArray(cats) ? cats : [],
+        // 没有显式置顶时，兜底取最新一篇作为精选
+        featuredArticle: featuredList[0] || all[0] || null,
+      }
     } catch (error) {
-      console.error("获取首页数据失败:", error);
-      // 返回默认空数据避免页面错误
-      return {
-        banners: [],
-        featuredArticles: [],
-        articles: [],
-        popularArticles: [],
-        stats: {},
-        tags: [],
-      };
+      console.error('获取首页数据失败:', error)
+      return empty
     }
   },
   data() {
     return {
-      // 数据将通过asyncData从API获取
-      banners: [],
-      featuredArticles: [],
-      stats: {},
-      popularArticles: [],
-      tags: [],
-      articles: [],
-    };
+      allArticles: [],
+      categories: [],
+      featuredArticle: null,
+      avatarImg: require('@/assets/images/avatar.jpg'),
+      contact: {
+        github: 'https://github.com/Liquor-Lorry',
+        email: 'mailto:lorry9475@gmail.com',
+      },
+    }
+  },
+  computed: {
+    featured() {
+      return this.featuredArticle
+    },
+    featuredLabel() {
+      return this.featured
+        ? categoryLabel(this.featured.category, this.featured.categoryName)
+        : ''
+    },
+    featuredTone() {
+      return this.featured ? categoryTone(this.featured.category) : 'cat-dot--others'
+    },
+    featuredDate() {
+      return this.featured ? fullDate(this.featured.date) : ''
+    },
+    // 最新文章：排除已置顶的那一篇
+    latest() {
+      const featuredId = this.featured ? String(this.featured.id) : ''
+      return this.allArticles
+        .filter((item) => String(item.id) !== featuredId)
+        .slice(0, 6)
+    },
+    popular() {
+      return [...this.allArticles]
+        .sort((a, b) => (b.views || 0) - (a.views || 0))
+        .slice(0, 3)
+    },
+    tagCount() {
+      const set = new Set()
+      this.allArticles.forEach((article) => {
+        ;(article.tags || []).forEach((tag) => set.add(tag))
+      })
+      return set.size
+    },
+    stats() {
+      return {
+        articles: this.allArticles.length,
+        categories: this.categories.length,
+        tags: this.tagCount,
+      }
+    },
+    categoryList() {
+      return this.categories.map((cat) => ({
+        value: cat.value,
+        label: categoryLabel(cat.value, cat.label),
+        count: typeof cat.count === 'number' ? cat.count : 0,
+        tone: categoryTone(cat.value),
+      }))
+    },
   },
   methods: {
-    toDetailsClick(item) {
-      if (!item.toDetails) {
-        return;
-      }
-      this.readMore(item.id);
-    },
-    readMore(id) {
-      this.$router.push(`/article/detail/${id}`);
-    },
-    filterByTag(tag) {
-      this.$router.push({
-        path: "/articles",
-        query: { tag },
-      });
+    pad(n) {
+      return n < 10 ? `0${n}` : `${n}`
     },
   },
-};
+}
 </script>
-
-<style lang="scss" scoped>
-.home-container {
-  .banner-section {
-    margin-bottom: 30px;
-
-    .banner-item {
-      height: 300px;
-      background-size: cover;
-      background-position: center;
-      display: flex;
-      align-items: center;
-      padding: 0 50px;
-
-      .banner-content {
-        color: #fff;
-        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-
-        h2 {
-          font-size: 32px;
-          margin-bottom: 10px;
-        }
-
-        p {
-          font-size: 18px;
-          opacity: 0.9;
-        }
-      }
-    }
-  }
-
-  .section-header {
-    margin-bottom: 20px;
-
-    h3 {
-      font-size: 20px;
-      color: #333;
-      display: flex;
-      align-items: center;
-
-      i {
-        margin-right: 8px;
-        color: #409eff;
-      }
-    }
-  }
-
-  .featured-articles {
-    margin-bottom: 30px;
-
-    .featured-item {
-      cursor: pointer;
-      transition: all 0.3s ease;
-      border-radius: 4px;
-      margin-top: 5px;
-
-      &:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-      }
-
-      .featured-image {
-        width: 100%;
-        height: 160px;
-        object-fit: cover;
-        border-radius: 4px;
-      }
-
-      .featured-info {
-        padding: 15px 0 0;
-
-        h4 {
-          margin: 0 0 10px;
-          font-size: 16px;
-          color: #333;
-        }
-
-        p {
-          margin: 0;
-          font-size: 14px;
-          color: #666;
-          line-height: 1.5;
-          display: -webkit-box;
-          -webkit-box-orient: vertical;
-          -webkit-line-clamp: 2;
-          overflow: hidden;
-        }
-      }
-    }
-  }
-
-  .latest-articles {
-    margin-bottom: 30px;
-
-    .article-item {
-      cursor: pointer;
-      transition: all 0.3s ease;
-      border-radius: 4px;
-      margin-bottom: 20px;
-
-      &:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-      }
-
-      .article-content {
-        padding: 20px;
-
-        h2 {
-          margin: 0 0 10px;
-          font-size: 18px;
-          color: #333;
-        }
-
-        .article-meta {
-          font-size: 12px;
-          color: #999;
-          margin-bottom: 10px;
-
-          span {
-            margin-right: 15px;
-          }
-        }
-
-        .article-summary {
-          margin: 0 0 15px;
-          font-size: 14px;
-          color: #666;
-          line-height: 1.5;
-          display: -webkit-box;
-          -webkit-box-orient: vertical;
-          -webkit-line-clamp: 2;
-          overflow: hidden;
-        }
-
-        .article-tags {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-
-          .el-tag {
-            border-radius: 12px;
-            padding: 0 10px;
-            height: 24px;
-            line-height: 22px;
-          }
-        }
-      }
-    }
-  }
-
-  .sidebar-card {
-    margin-bottom: 20px;
-
-    .profile {
-      text-align: center;
-
-      .el-avatar {
-        margin-bottom: 15px;
-      }
-
-      h4 {
-        margin: 0 0 10px;
-        font-size: 18px;
-        color: #333;
-      }
-
-      p {
-        color: #666;
-        margin-bottom: 20px;
-      }
-
-      .profile-stats {
-        display: flex;
-        justify-content: space-around;
-        border-top: 1px solid #eee;
-        padding-top: 15px;
-
-        .stat-item {
-          text-align: center;
-
-          h5 {
-            margin: 0;
-            font-size: 14px;
-            color: #999;
-          }
-
-          span {
-            font-size: 20px;
-            color: #409eff;
-            font-weight: bold;
-          }
-        }
-      }
-    }
-
-    .tag-cloud {
-      .tag-item {
-        margin: 0 10px 10px 0;
-        cursor: pointer;
-
-        .tag-count {
-          margin-left: 5px;
-          font-size: 12px;
-        }
-      }
-    }
-
-    .popular-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-
-      li {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 10px 0;
-        border-bottom: 1px solid #eee;
-        cursor: pointer;
-
-        &:last-child {
-          border-bottom: none;
-        }
-
-        &:hover {
-          .article-title {
-            color: #409eff;
-          }
-        }
-
-        .article-title {
-          flex: 1;
-          margin-right: 15px;
-          color: #333;
-          font-size: 14px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .view-count {
-          color: #999;
-          font-size: 13px;
-
-          i {
-            margin-right: 4px;
-          }
-        }
-      }
-    }
-  }
-}
-
-@media screen and (max-width: 768px) {
-  .home-container {
-    .banner-section {
-      .banner-item {
-        padding: 0 20px;
-
-        .banner-content {
-          h2 {
-            font-size: 24px;
-          }
-
-          p {
-            font-size: 16px;
-          }
-        }
-      }
-    }
-
-    .el-col-16 {
-      width: 100%;
-    }
-
-    .el-col-8 {
-      width: 100%;
-    }
-  }
-}
-</style>

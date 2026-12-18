@@ -4,22 +4,25 @@ export default {
 
   // Global page headers: https://go.nuxtjs.dev/config-head
   head: {
-    title: '我的博客',
-    titleTemplate: (title) => (title && !title.includes('我的博客') ? `${title} | 我的博客` : title),
+    title: 'Lorry.',
+    titleTemplate: (title) => {
+      if (!title) return 'Lorry. · 写代码，也写字'
+      return title.includes('Lorry.') ? title : `${title} · Lorry.`
+    },
     htmlAttrs: {
       lang: "zh-CN",
     },
     meta: [
       { charset: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { hid: "description", name: "description", content: "我的个人博客网站，记录前端开发与技术的学习与思考。" },
-      { name: "keywords", content: "博客,前端开发,Vue,Nuxt.js,技术分享" },
+      { hid: "description", name: "description", content: "Lorry 的私人博客，记录前端开发里的实践与思考：Vue、组件、工程化与生活随笔。" },
+      { name: "keywords", content: "博客,前端开发,Vue,Nuxt.js,技术分享,Lorry" },
       { name: "format-detection", content: "telephone=no" },
       // Open Graph 社交分享
       { hid: "og:type", property: "og:type", content: "website" },
-      { hid: "og:title", property: "og:title", content: "我的博客" },
-      { hid: "og:description", property: "og:description", content: "记录前端开发与技术的学习与思考。" },
-      { hid: "og:site_name", property: "og:site_name", content: "我的博客" },
+      { hid: "og:title", property: "og:title", content: "Lorry." },
+      { hid: "og:description", property: "og:description", content: "写代码，也写字。记录前端开发里的实践与思考。" },
+      { hid: "og:site_name", property: "og:site_name", content: "Lorry." },
       // Twitter Card
       { hid: "twitter:card", name: "twitter:card", content: "summary" },
     ],
@@ -28,7 +31,7 @@ export default {
 
   // 页面加载进度条（Nuxt 顶层配置，原来误放在 head 中导致不生效）
   loading: {
-    color: '#409EFF',
+    color: '#C4472A',
     height: '2px',
     continuous: true,
     duration: 3000,
@@ -36,8 +39,12 @@ export default {
   },
 
   // Global CSS: https://go.nuxtjs.dev/config-css
+  // 顺序：Element 基础样式 → 设计令牌 → Element 覆盖 → 站点样式 → 兼容补丁
   css: [
     "element-ui/lib/theme-chalk/index.css",
+    "@/assets/css/tokens.scss",
+    "@/assets/css/element-override.scss",
+    "@/assets/css/site.scss",
     "@/assets/css/common.css",
   ],
 
@@ -84,7 +91,7 @@ export default {
     name: 'page',
     mode: 'out-in',
     appear: true,
-    duration: 300
+    duration: 180
   },
 
   // 配置服务端中间件

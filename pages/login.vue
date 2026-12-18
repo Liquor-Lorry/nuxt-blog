@@ -1,13 +1,13 @@
 <template>
-  <div class="login-container">
-    <el-card class="login-card" shadow="always">
-      <div class="login-header">
-        <h2>管理员登录</h2>
-        <p>登录后可发布、编辑和管理文章</p>
-      </div>
+  <div class="login-page">
+    <div class="login-card">
+      <div class="eyebrow">Admin · 仅管理员</div>
+      <h1>管理员登录</h1>
+      <p class="login-sub">登录后可以写文章、编辑与删除内容。</p>
 
       <el-form
         ref="loginForm"
+        class="login-form"
         :model="form"
         :rules="rules"
         label-position="top"
@@ -34,22 +34,17 @@
             @keyup.enter.native="handleLogin"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button
-            type="primary"
-            class="login-btn"
-            :loading="loading"
-            native-type="submit"
-          >
-            {{ loading ? '登录中...' : '登录' }}
-          </el-button>
-        </el-form-item>
+        <button
+          type="submit"
+          class="btn btn--accent login-submit"
+          :disabled="loading"
+        >
+          {{ loading ? '登录中…' : '登录' }}
+        </button>
       </el-form>
 
-      <div class="login-footer">
-        <nuxt-link to="/">← 返回首页</nuxt-link>
-      </div>
-    </el-card>
+      <nuxt-link class="login-back" to="/">← 返回首页</nuxt-link>
+    </div>
   </div>
 </template>
 
@@ -65,13 +60,13 @@ export default {
     return {
       form: {
         username: '',
-        password: ''
+        password: '',
       },
       rules: {
         username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-        password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+        password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
       },
-      loading: false
+      loading: false,
     }
   },
   mounted() {
@@ -100,7 +95,7 @@ export default {
         try {
           const res = await http.post('/api/auth/login', {
             username: this.form.username.trim(),
-            password: this.form.password
+            password: this.form.password,
           })
           const data = res.data
           if (data && data.code === 'success' && data.data && data.data.token) {
@@ -121,59 +116,78 @@ export default {
           this.loading = false
         }
       })
-    }
-  }
+    },
+  },
 }
 </script>
 
 <style lang="scss" scoped>
-.login-container {
+.login-page {
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  padding: 60px 20px;
+  padding: 72px 20px 110px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px 36px 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--ink);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-1);
+
+  h1 {
+    margin: 18px 0 10px;
+    font: 700 30px/1.3 var(--font-serif);
+    color: var(--ink);
+  }
+
+  .login-sub {
+    margin: 0 0 28px;
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+}
+
+.login-form {
+  ::v-deep .el-form-item {
+    margin-bottom: 20px;
+  }
+
+  ::v-deep .el-input__inner {
+    height: 44px;
+    line-height: 44px;
+  }
+}
+
+.login-submit {
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.login-back {
+  display: inline-block;
+  margin-top: 22px;
+  font: 500 12.5px/1 var(--font-mono);
+  color: var(--ink-3);
+  transition: color 0.18s;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+@media (max-width: 760px) {
+  .login-page {
+    padding: 44px 16px 80px;
+  }
 
   .login-card {
-    width: 100%;
-    max-width: 420px;
-    border-radius: 8px;
-
-    .login-header {
-      text-align: center;
-      margin-bottom: 10px;
-
-      h2 {
-        margin: 0 0 8px;
-        font-size: 22px;
-        color: #303133;
-      }
-
-      p {
-        margin: 0;
-        color: #909399;
-        font-size: 13px;
-      }
-    }
-
-    .login-btn {
-      width: 100%;
-      border-radius: 20px;
-    }
-
-    .login-footer {
-      text-align: center;
-      margin-top: 6px;
-
-      a {
-        color: #909399;
-        font-size: 13px;
-        text-decoration: none;
-
-        &:hover {
-          color: #409EFF;
-        }
-      }
-    }
+    padding: 30px 24px 26px;
   }
 }
 </style>

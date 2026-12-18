@@ -1,0 +1,266 @@
+// ============================================================
+// Element UI 2.15 外观覆盖 —— 让残留的 Element 组件融入「墨纸」风格
+// 只覆盖颜色 / 圆角 / 边框 / 字体，不改组件行为
+// ============================================================
+
+// Button
+.el-button {
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.el-button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+
+  &:hover,
+  &:focus {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #fff;
+  }
+
+  &.is-disabled,
+  &.is-disabled:hover,
+  &.is-loading,
+  &.is-loading:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    opacity: 0.6;
+  }
+}
+
+.el-button--default {
+  background: transparent;
+  border-color: var(--line-2);
+  color: var(--ink-2);
+
+  &:hover,
+  &:focus {
+    background: var(--surface);
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+}
+
+.el-button--text {
+  color: var(--accent);
+  padding: 0;
+
+  &:hover,
+  &:focus {
+    color: var(--accent-hover);
+  }
+}
+
+// Input / Textarea
+.el-input__inner,
+.el-textarea__inner {
+  background: var(--surface);
+  border-color: var(--line);
+  border-radius: var(--radius-m);
+  color: var(--ink);
+  font-family: var(--font-sans);
+
+  &::placeholder {
+    color: var(--ink-4);
+  }
+
+  &:hover {
+    border-color: var(--line-2);
+  }
+
+  &:focus {
+    border-color: var(--ink);
+  }
+}
+
+.el-textarea .el-input__count {
+  background: transparent;
+  color: var(--ink-4);
+}
+
+.el-input__prefix,
+.el-input__suffix {
+  color: var(--ink-3);
+}
+
+.el-input .el-input__clear,
+.el-textarea .el-input__clear {
+  color: var(--ink-4);
+
+  &:hover {
+    color: var(--ink-2);
+  }
+}
+
+// Select dropdown（挂载在 body 上，不随 scoped 样式）
+.el-select-dropdown {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-2);
+
+  .el-select-dropdown__item {
+    color: var(--ink-2);
+
+    &.hover,
+    &:hover {
+      background: var(--paper-2);
+    }
+
+    &.selected {
+      color: var(--accent);
+      font-weight: 500;
+    }
+  }
+
+  .popper__arrow {
+    display: none;
+  }
+}
+
+.el-select .el-input .el-select__caret {
+  color: var(--ink-3);
+}
+
+// Dialog
+.el-dialog {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+
+  .el-dialog__title {
+    font-family: var(--font-serif);
+    color: var(--ink);
+  }
+}
+
+// Message / MessageBox
+.el-message {
+  min-width: 280px;
+  padding: 12px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-2);
+
+  .el-message__content {
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+  }
+}
+
+.el-message-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-2);
+
+  .el-message-box__title {
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-weight: 600;
+  }
+
+  .el-message-box__content {
+    color: var(--ink-2);
+  }
+
+  .el-message-box__headerbtn {
+    top: 18px;
+    right: 18px;
+
+    .el-message-box__close {
+      color: var(--ink-3);
+
+      &:hover {
+        color: var(--accent);
+      }
+    }
+  }
+
+  .el-message-box__status.el-icon-warning {
+    color: var(--accent);
+  }
+}
+
+// Tag
+.el-tag {
+  height: 26px;
+  line-height: 24px;
+  padding: 0 11px;
+  background: transparent;
+  border-color: var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+
+  .el-tag__close {
+    color: var(--ink-3);
+    background: transparent;
+
+    &:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
+}
+
+// Loading
+.el-loading-mask {
+  background-color: rgba(247, 243, 236, 0.78);
+}
+
+[data-theme="dark"] .el-loading-mask {
+  background-color: rgba(22, 19, 15, 0.78);
+}
+
+.el-loading-spinner {
+  .path {
+    stroke: var(--accent);
+  }
+
+  .el-loading-text {
+    color: var(--ink-3);
+  }
+}
+
+// Form label（登录页等）
+.el-form-item__label {
+  color: var(--ink-3);
+  font: 500 12px/1.6 var(--font-mono);
+  letter-spacing: 0.06em;
+  padding-bottom: 6px;
+}
+
+.el-form-item__error {
+  color: var(--accent);
+  padding-top: 4px;
+}
+
+// Tooltip / Popover（备用）
+.el-tooltip__popper.is-dark {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-s);
+}
+
+// Avatar
+.el-avatar {
+  background: var(--paper-2);
+}
+
+// Upload 默认拖拽区（编辑器封面在页面内覆写局部样式）
+.el-upload--picture-card,
+.el-upload-dragger {
+  background: var(--paper);
+  border-color: var(--line-2);
+
+  &:hover {
+    border-color: var(--accent);
+  }
+}

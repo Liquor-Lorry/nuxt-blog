@@ -1,144 +1,179 @@
 <template>
-  <div class="category-articles">
-    <el-card class="page-header">
-      <h1>{{ categoryName }} 文章列表</h1>
-      <p>共 {{ articles.length }} 篇相关文章</p>
-    </el-card>
-
-    <div class="articles-list">
-      <el-card v-for="article in articles" :key="article.id" class="article-item">
-        <div class="article-content">
-          <h2 @click="goToDetail(article.id)">{{ article.title }}</h2>
-          <div class="article-meta">
-            <span><i class="el-icon-date"></i> {{ article.date }}</span>
-            <span><i class="el-icon-view"></i> {{ article.views }} 阅读</span>
-          </div>
-          <p class="article-summary">{{ article.summary }}</p>
-          <div class="article-tags">
-            <el-tag v-for="tag in article.tags" :key="tag" size="small" effect="plain">{{ tag }}</el-tag>
-          </div>
+  <div class="category-page">
+    <div class="container">
+      <header class="page-head">
+        <nuxt-link class="page-head-back" to="/categories">← 全部分类</nuxt-link>
+        <div class="eyebrow">Category · {{ meta.en }}</div>
+        <h1>{{ meta.label }}</h1>
+        <p class="lede">{{ meta.desc }}</p>
+        <div class="meta-row cat-meta">
+          <i class="cat-dot" :class="tone"></i>
+          <span>共 {{ total }} 篇文章</span>
         </div>
-      </el-card>
-
-      <el-empty v-if="articles.length === 0" description="该分类下暂无文章"></el-empty>
+      </header>
     </div>
 
-    <div class="pagination" v-if="total > pageSize">
-      <el-pagination
-        background
-        layout="total, prev, pager, next"
-        :total="total"
-        :page-size="pageSize"
-        :current-page.sync="currentPage"
-        @current-change="fetchArticles"
-      ></el-pagination>
+    <div class="container page-body">
+      <ol class="post-list" :class="{ 'is-loading': loading }">
+        <PostRow v-for="article in articles" :key="article.id" :post="article" />
+      </ol>
+
+      <div v-if="!loading && !articles.length" class="empty">
+        <div class="big">∅</div>
+        <p>这个分类下还没有文章。</p>
+        <nuxt-link class="btn btn--line btn--sm" to="/articles">看看全部文章</nuxt-link>
+      </div>
+
+      <nav v-if="totalPages > 1" class="pager" aria-label="分页">
+        <button
+          type="button"
+          :disabled="currentPage <= 1"
+          aria-label="上一页"
+          @click="goPage(currentPage - 1)"
+        >
+          ←
+        </button>
+        <button
+          v-for="p in totalPages"
+          :key="p"
+          type="button"
+          :class="{ 'is-current': p === currentPage }"
+          :aria-current="p === currentPage ? 'page' : null"
+          @click="goPage(p)"
+        >
+          {{ p }}
+        </button>
+        <button
+          type="button"
+          :disabled="currentPage >= totalPages"
+          aria-label="下一页"
+          @click="goPage(currentPage + 1)"
+        >
+          下一页 →
+        </button>
+      </nav>
     </div>
   </div>
 </template>
 
 <script>
 import articleApi from '@/api/article'
+import PostRow from '@/components/PostRow.vue'
+import { getCategoryMeta, categoryTone } from '@/utils/category'
 
 export default {
   name: 'CategoryArticles',
+  components: { PostRow },
   async asyncData({ params, error }) {
+    const categoryId = params.categoryId
     try {
-      const res = await articleApi.getArticlesByCategory(params.categoryId)
-      const payload = res.data.data || {}
+      const response = await articleApi.getArticlesByCategory(categoryId, {
+        page: 1,
+        pageSize: 10,
+      })
+      if (response.data.code !== 'success') {
+        throw new Error('获取分类文章失败')
+      }
+      const payload = response.data.data || {}
       return {
-        articles: payload.articles || [],
+        categoryId,
+        articles: Array.isArray(payload.articles) ? payload.articles : [],
         total: payload.total || 0,
-        categoryName: payload.categoryName || params.categoryId
+        categoryName: payload.categoryName || '',
       }
     } catch (err) {
-      error({ statusCode: 404, message: '分类不存在或已删除' })
-    }
-  },
-  head() {
-    const title = `${this.categoryName || '分类'} 文章`
-    return {
-      title,
-      meta: [
-        { hid: 'description', name: 'description', content: `${title}，共 ${this.total} 篇文章 - 我的个人博客` },
-        { hid: 'og:title', property: 'og:title', content: title },
-      ],
+      error({ statusCode: 404, message: '分类不存在或加载失败' })
+      return {
+        categoryId,
+        articles: [],
+        total: 0,
+        categoryName: '',
+      }
     }
   },
   data() {
     return {
+      categoryId: '',
+      articles: [],
+      total: 0,
+      categoryName: '',
+      loading: false,
+      currentPage: 1,
       pageSize: 10,
-      currentPage: 1
     }
   },
-  methods: {
-    goToDetail(id) {
-      this.$router.push(`/article/detail/${id}`)
+  computed: {
+    meta() {
+      return getCategoryMeta(this.categoryName || this.categoryId)
     },
+    tone() {
+      return categoryTone(this.categoryName || this.categoryId)
+    },
+    totalPages() {
+      return Math.max(1, Math.ceil(this.total / this.pageSize))
+    },
+  },
+  watch: {
+    // 在不同分类之间跳转时组件实例会被复用，这里重新按新分类拉取
+    '$route.params.categoryId'(val) {
+      if (val && val !== this.categoryId) {
+        this.categoryId = val
+        this.currentPage = 1
+        this.total = 0
+        this.articles = []
+        this.fetchArticles(1)
+      }
+    },
+  },
+  methods: {
     async fetchArticles(page) {
-      this.currentPage = page
-      const res = await articleApi.getArticlesByCategory(
-        this.$route.params.categoryId,
-        { page, pageSize: this.pageSize }
-      )
-      const payload = res.data.data || {}
-      this.articles = payload.articles || []
-      this.total = payload.total || 0
+      const nextPage = page || this.currentPage
+      this.currentPage = nextPage
+      this.loading = true
+      try {
+        const response = await articleApi.getArticlesByCategory(this.categoryId, {
+          page: nextPage,
+          pageSize: this.pageSize,
+        })
+        if (response.data.code === 'success') {
+          const payload = response.data.data || {}
+          this.articles = Array.isArray(payload.articles) ? payload.articles : []
+          this.total = payload.total || 0
+          this.categoryName = payload.categoryName || this.categoryName
+        } else {
+          this.articles = []
+          this.total = 0
+        }
+      } catch (err) {
+        this.$message.error('获取文章列表失败')
+      } finally {
+        this.loading = false
+      }
+    },
+    goPage(page) {
+      if (page < 1 || page > this.totalPages || page === this.currentPage) return
+      this.fetchArticles(page)
+      if (process.client) window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
+  },
+  head() {
+    const meta = this.meta
+    return {
+      title: `${meta.label} · 分类`,
+      meta: [
+        {
+          hid: 'description',
+          name: 'description',
+          content: `${meta.label}分类下的全部文章。${meta.desc}`,
+        },
+      ],
     }
-  }
+  },
 }
 </script>
 
 <style lang="scss" scoped>
-.category-articles {
-  padding: 20px;
-
-  .page-header {
-    margin-bottom: 20px;
-    text-align: center;
-    padding: 30px 0;
-  }
-
-  .articles-list {
-    .article-item {
-      margin-bottom: 20px;
-      cursor: pointer;
-      transition: all 0.3s;
-
-      &:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-      }
-
-      .article-content {
-        padding: 20px;
-
-        h2 {
-          margin: 0 0 15px;
-          color: #333;
-          font-size: 18px;
-        }
-
-        .article-meta {
-          color: #999;
-          font-size: 14px;
-          margin-bottom: 10px;
-        }
-
-        .article-summary {
-          color: #666;
-          margin-bottom: 15px;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-      }
-    }
-  }
-
-  .pagination {
-    margin-top: 30px;
-    text-align: center;
-  }
+.cat-meta {
+  margin-top: 18px;
 }
 </style>

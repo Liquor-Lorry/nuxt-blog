@@ -1,212 +1,147 @@
 <template>
-  <div class="archives-container">
-    <el-card class="archives-card">
-      <div slot="header">
-        <div class="header-content">
-          <span>文章归档</span>
-          <el-input
-            placeholder="搜索文章..."
-            v-model="searchQuery"
-            prefix-icon="el-icon-search"
-            clearable
-            @input="handleSearch"
-            class="search-input">
-          </el-input>
+  <div class="archives-page">
+    <div class="container">
+      <header class="page-head">
+        <div class="eyebrow">Archive · {{ yearRange }}</div>
+        <h1>归档</h1>
+        <p class="lede">按年份整理的全部文章，慢慢翻，像翻一本旧杂志。</p>
+        <div class="archive-summary">
+          <span><b>{{ articles.length }}</b> 篇文章</span>
+          <span><b>{{ groups.length }}</b> 个年份</span>
+          <span v-if="latestDate">最近更新 <b>{{ latestDate }}</b></span>
         </div>
+      </header>
+    </div>
+
+    <div class="container page-body">
+      <div v-if="!articles.length" class="empty">
+        <div class="big">∅</div>
+        <p>还没有文章。</p>
       </div>
-      
-      <el-timeline>
-        <el-timeline-item
-          v-for="group in groupedArticles"
-          :key="group.year"
-          :timestamp="group.year"
-          placement="top">
-          <el-card>
-            <h3>{{ group.year }} ({{ group.articles.length }}篇)</h3>
-            <ul class="article-list">
-              <li v-for="article in group.articles" :key="article.id">
-                <span class="article-date">{{ formatShortDate(article.date) }}</span>
-                <nuxt-link :to="`/article/detail/${article.id}`" class="article-title">
-                  {{ article.title }}
-                </nuxt-link>
-                <el-tag :type="getCategoryType(article.category)" size="small" >{{ article.categoryName }}</el-tag>
-              </li>
-            </ul>
-          </el-card>
-        </el-timeline-item>
-      </el-timeline>
-    </el-card>
+
+      <section v-for="group in groups" :key="group.year" class="year-group">
+        <div class="year-meta">
+          <span class="year-num">{{ group.year }}</span>
+          <span class="year-count">{{ group.articles.length }} ARTICLES</span>
+        </div>
+
+        <ol class="year-list">
+          <li v-for="article in group.articles" :key="article.id">
+            <time>{{ shortDate(article.date) }}</time>
+            <nuxt-link class="t" :to="`/article/detail/${article.id}`">
+              {{ article.title }}
+            </nuxt-link>
+            <nuxt-link
+              class="c"
+              :to="`/article/category/${article.category || 'others'}`"
+            >
+              <i class="cat-dot" :class="toneOf(article)"></i>
+              {{ labelOf(article) }}
+            </nuxt-link>
+          </li>
+        </ol>
+      </section>
+    </div>
   </div>
 </template>
 
 <script>
 import articleApi from '@/api/article'
-
-// 兼容解析多种日期格式（YYYY-MM-DD、YYYY/M/D、YYYY.M.D 及带时间）
-function parseArticleDate(value) {
-  if (!value) return null
-  const m = String(value).match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)
-  if (!m) return null
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  return isNaN(d.getTime()) ? null : d
-}
+import {
+  categoryLabel,
+  categoryTone,
+  shortDate,
+  fullDate,
+  parseDate,
+} from '@/utils/category'
 
 export default {
   name: 'Archives',
   async asyncData() {
     try {
-      const { data } = await articleApi.getArticles({ sort: 'newest', pageSize: 1000 })
-      return { articles: data.data.articles || [] }
-    } catch (error) {
-      console.error('Failed to fetch articles:', error)
+      const res = await articleApi.getArticles({
+        sort: 'newest',
+        pageSize: 1000,
+      })
+      const articles =
+        (res.data && res.data.code === 'success' && res.data.data && res.data.data.articles) || []
+      return { articles: Array.isArray(articles) ? articles : [] }
+    } catch (err) {
       return { articles: [] }
     }
   },
   data() {
     return {
-      searchQuery: ''
+      articles: [],
     }
   },
   computed: {
-    filteredArticles() {
-      if (!this.searchQuery) return this.articles
-      const query = this.searchQuery.toLowerCase()
-      return this.articles.filter(article => 
-        article.title.toLowerCase().includes(query) ||
-        article.category.toLowerCase().includes(query)
-      )
-    },
-    groupedArticles() {
-      const groups = {}
-      // 按年份分组（日期兼容 '-' 与 '/'，避免把 YYYY/M/D 当成独立年份）
-      this.filteredArticles.forEach(article => {
-        const date = parseArticleDate(article.date)
-        const year = date ? String(date.getFullYear()) : '未知'
-        if (!groups[year]) groups[year] = []
-        groups[year].push(article)
+    groups() {
+      const map = {}
+      this.articles.forEach((article) => {
+        const d = parseDate(article.date)
+        const year = d ? String(d.getFullYear()) : '更早'
+        if (!map[year]) map[year] = []
+        map[year].push(article)
       })
-      // 组内按真实日期倒序（同日按 id 倒序），年份降序（未知年份排最后）
-      return Object.entries(groups)
-        .map(([year, articles]) => ({
-          year,
-          articles: articles.sort((a, b) => {
-            const da = parseArticleDate(a.date)
-            const db = parseArticleDate(b.date)
-            if (da && db && db.getTime() !== da.getTime()) return db - da
-            if (da && !db) return -1
-            if (!da && db) return 1
-            return String(b.id).localeCompare(String(a.id))
-          })
-        }))
+      return Object.keys(map)
         .sort((a, b) => {
-          if (a.year === '未知') return 1
-          if (b.year === '未知') return -1
-          return Number(b.year) - Number(a.year)
+          const na = parseInt(a, 10)
+          const nb = parseInt(b, 10)
+          if (isNaN(na)) return 1
+          if (isNaN(nb)) return -1
+          return nb - na
         })
-    }
+        .map((year) => ({
+          year,
+          articles: map[year].slice().sort((a, b) => {
+            const da = parseDate(a.date)
+            const db = parseDate(b.date)
+            return (db ? db.getTime() : 0) - (da ? da.getTime() : 0)
+          }),
+        }))
+    },
+    numericYears() {
+      return this.groups
+        .map((g) => parseInt(g.year, 10))
+        .filter((y) => !isNaN(y))
+        .sort((a, b) => a - b)
+    },
+    yearRange() {
+      if (!this.numericYears.length) return '全部'
+      const min = this.numericYears[0]
+      const max = this.numericYears[this.numericYears.length - 1]
+      return min === max ? String(min) : `${min} — ${max}`
+    },
+    latestDate() {
+      let latest = null
+      this.articles.forEach((article) => {
+        const d = parseDate(article.date)
+        if (d && (!latest || d.getTime() > latest.getTime())) latest = d
+      })
+      return latest ? fullDate(latest) : ''
+    },
   },
   methods: {
-    handleSearch() {
-      // 可以添加防抖处理
+    shortDate,
+    labelOf(article) {
+      return categoryLabel(article.category, article.categoryName)
     },
-    formatShortDate(value) {
-      const d = parseArticleDate(value)
-      if (!d) return value || ''
-      const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
-      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    toneOf(article) {
+      return categoryTone(article.category)
     },
-    getCategoryType(category) {
-      const typeMap = {
-        'frontend': 'success',
-        'backend': 'danger',
-        'life': 'primary',
-        'tools': 'warning',
-        'experience': 'primary',
-        'other': 'info'
-      };
-      return typeMap[category] || 'other';
+  },
+  head() {
+    return {
+      title: '归档',
+      meta: [
+        {
+          hid: 'description',
+          name: 'description',
+          content: 'Lorry 博客的全部文章归档，按年份整理。',
+        },
+      ],
     }
-  }
+  },
 }
 </script>
-
-<style lang="scss" scoped>
-.archives-container {
-  .archives-card {
-    .header-content {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      
-      .search-input {
-        width: 200px;
-      }
-    }
-    
-    .article-list {
-      list-style: none;
-      padding: 0;
-      
-      li {
-        display: flex;
-        align-items: center;
-        margin: 10px 0;
-        
-        .article-date {
-          color: #999;
-          margin-right: 15px;
-          font-size: 14px;
-        }
-        
-        .article-title {
-          flex: 1;
-          color: #333;
-          text-decoration: none;
-          
-          &:hover {
-            color: #409EFF;
-          }
-        }
-        
-        .article-category {
-          margin-left: 15px;
-          color: #666;
-          font-size: 14px;
-        }
-      }
-    }
-  }
-}
-
-@media screen and (max-width: 768px) {
-  .archives-container {
-    .archives-card {
-      .header-content {
-        flex-direction: column;
-        gap: 10px;
-        
-        .search-input {
-          width: 100%;
-        }
-      }
-      
-      .article-list {
-        li {
-          flex-wrap: wrap;
-          
-          .article-date {
-            width: 100%;
-            margin-bottom: 5px;
-          }
-          
-          .article-category {
-            width: 100%;
-            margin-left: 0;
-            margin-top: 5px;
-          }
-        }
-      }
-    }
-  }
-}
-</style>

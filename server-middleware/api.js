@@ -731,12 +731,18 @@ router.get("/articles/category/:categoryId", (req, res) => {
     const pageSize = Math.max(1, parseInt(req.query.pageSize) || 10);
     const articles = Array.isArray(db.articles) ? db.articles : [];
 
-    // 兼容 value(frontend) 与中文分类名两种匹配方式
-    const matched = articles.filter(
-      (a) =>
-        String(a.category) === String(categoryId) ||
-        String(a.categoryName) === String(categoryId)
-    );
+    // 兼容 value(frontend) 与中文分类名两种匹配方式；按日期倒序（最新在前）
+    const matched = articles
+      .filter(
+        (a) =>
+          String(a.category) === String(categoryId) ||
+          String(a.categoryName) === String(categoryId)
+      )
+      .sort((a, b) => {
+        const ta = a.date ? new Date(String(a.date).replace(/[-/.]/g, "/")).getTime() || 0 : 0;
+        const tb = b.date ? new Date(String(b.date).replace(/[-/.]/g, "/")).getTime() || 0 : 0;
+        return tb - ta;
+      });
 
     // 找出分类展示名
     const catDef = (db.categories || []).find((c) => c.value === categoryId);
